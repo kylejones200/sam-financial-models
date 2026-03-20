@@ -1,0 +1,26 @@
+[project]
+name = "sam-financial-models"
+version = "0.1.0"
+description = "NREL SAM-style financial models API for PPA and utility-scale project cash flows"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+ "fastapi==0.115.0",
+ "uvicorn[standard]==0.30.6",
+ "pydantic==2.9.2",
+ "numpy==2.1.1",
+ "numpy-financial==1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+ "pytest>=8.0",
+ "mkdocs>=1.5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

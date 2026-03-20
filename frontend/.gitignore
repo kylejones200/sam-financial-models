@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+*.local
+
+# Logs
+npm-debug.log*
+*.tsbuildinfo
+
+# IDE
+.idea/
+.vscode/

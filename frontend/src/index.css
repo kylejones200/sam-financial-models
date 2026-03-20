@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-bg text-text min-h-screen font-sans antialiased;
+  }
+  #root {
+    @apply min-h-screen;
+  }
+  input, select {
+    @apply bg-surface border border-border text-text px-3 py-2.5 rounded-lg w-full text-[0.9375rem] font-sans
+           transition-colors duration-150 placeholder:text-muted/70;
+  }
+  input:focus, select:focus {
+    @apply outline-none border-accent ring-2 ring-accent/25;
+  }
+  input:hover, select:hover {
+    @apply border-muted/60;
+  }
+  label {
+    @apply block mb-1.5 text-muted text-[0.8125rem] font-medium;
+  }
+  button {
+    @apply cursor-pointer font-semibold text-[0.9375rem] font-sans transition-all duration-150
+           bg-accent text-bg border-0 py-2.5 px-5 rounded-lg;
+  }
+  button:hover:not(:disabled) {
+    @apply bg-accent-hover;
+  }
+  button:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+}
+
+@layer components {
+  .form-section {
+    @apply bg-surface border border-border rounded-lg p-6 mb-6 shadow-card;
+  }
+  .form-section h3 {
+    @apply m-0 mb-4 text-sm text-muted uppercase tracking-widest font-semibold;
+  }
+  .results-card {
+    @apply bg-surface border border-border rounded-lg p-6 mt-6 shadow-card;
+  }
+  .results-card h3 {
+    @apply m-0 mb-4 text-sm text-muted uppercase tracking-widest font-semibold;
+  }
+  .metric-box {
+    @apply bg-surface-elevated p-4 rounded-lg border border-border;
+  }
+  .metric-box label {
+    @apply mb-1 text-xs font-medium text-muted;
+  }
+  .metric-box .value {
+    @apply text-xl font-semibold text-accent tracking-tight;
+  }
+  .results-table {
+    @apply w-full border-collapse text-[0.8125rem] rounded-lg overflow-hidden;
+  }
+  .results-table th,
+  .results-table td {
+    @apply py-2.5 px-4 text-right border-b border-border;
+  }
+  .results-table th {
+    @apply text-muted font-semibold bg-surface-elevated/80;
+  }
+  .results-table tbody tr {
+    @apply transition-colors duration-100;
+  }
+  .results-table tbody tr:hover {
+    @apply bg-white/[0.03];
+  }
+  .results-table th:first-child,
+  .results-table td:first-child {
+    @apply text-left;
+  }
+}

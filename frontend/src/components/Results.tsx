@@ -1,0 +1,304 @@
+import type {
+  SingleOwnerResponse,
+  CommunitySolarResponse,
+  MerchantResponse,
+  LeveragedFlipResponse,
+  AllEquityFlipResponse,
+  SaleLeasebackResponse,
+} from '../types'
+import { CashFlowChart } from './CashFlowChart'
+
+interface SingleOwnerProps {
+  data: SingleOwnerResponse
+}
+
+function formatNum(n: number): string {
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M'
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k'
+  return n.toFixed(2)
+}
+
+function formatPct(n: number | null): string {
+  if (n == null) return '—'
+  return (n * 100).toFixed(2) + '%'
+}
+
+export function ResultsSingleOwner({ data }: SingleOwnerProps) {
+  const rows = data.cash_flows_equity.map((cf, i) => ({
+    year: i,
+    equity: cf,
+    project: data.cash_flows_project[i] ?? null,
+    energy: data.energy_kwh[i] ?? null,
+  }))
+
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>NPV ($)</label>
+          <div className="value">{formatNum(data.npv)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR</label>
+          <div className="value">{formatPct(data.irr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>LCOE ($/kWh)</label>
+          <div className="value">{data.lcoe.toFixed(4)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={rows.map((r) => r.year)}
+        series={[
+          { label: 'Equity CF ($)', data: data.cash_flows_equity },
+          { label: 'Project CF ($)', data: data.cash_flows_project },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Equity CF ($)</th>
+            <th>Project CF ($)</th>
+            <th>Energy (kWh)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 30).map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{formatNum(r.equity)}</td>
+              <td>{r.project != null ? formatNum(r.project) : '—'}</td>
+              <td>{r.energy != null ? formatNum(r.energy) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 30 && (
+        <p className="mt-2 text-muted text-[0.8125rem]">
+          Showing years 0–29 of {rows.length}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface CommunitySolarProps {
+  data: CommunitySolarResponse
+}
+
+export function ResultsCommunitySolar({ data }: CommunitySolarProps) {
+  const rows = data.cash_flows_equity.map((cf, i) => ({ year: i, equity: cf }))
+
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>NPV ($)</label>
+          <div className="value">{formatNum(data.npv)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR</label>
+          <div className="value">{formatPct(data.irr)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={rows.map((r) => r.year)}
+        series={[{ label: 'Equity CF ($)', data: data.cash_flows_equity }]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Equity CF ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 30).map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{formatNum(r.equity)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 30 && (
+        <p className="mt-2 text-muted text-[0.8125rem]">Showing years 0–29 of {rows.length}.</p>
+      )}
+    </div>
+  )
+}
+
+export function ResultsMerchant({ data }: { data: MerchantResponse }) {
+  const rows = data.cash_flows_equity.map((cf, i) => ({ year: i, equity: cf }))
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>NPV ($)</label>
+          <div className="value">{formatNum(data.npv)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR</label>
+          <div className="value">{formatPct(data.irr)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={rows.map((r) => r.year)}
+        series={[{ label: 'Equity CF ($)', data: data.cash_flows_equity }]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Equity CF ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 30).map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{formatNum(r.equity)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 30 && (
+        <p className="mt-2 text-muted text-[0.8125rem]">Showing years 0–29 of {rows.length}.</p>
+      )}
+    </div>
+  )
+}
+
+interface FlipResultsProps {
+  data: LeveragedFlipResponse | AllEquityFlipResponse
+}
+
+export function ResultsLeveragedFlip({ data }: FlipResultsProps) {
+  const rows = data.cash_flows_tax_equity.map((cf, i) => ({
+    year: i,
+    te: cf,
+    sponsor: data.cash_flows_sponsor[i] ?? null,
+  }))
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>Flip year</label>
+          <div className="value">{data.flip_year}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR Tax Equity</label>
+          <div className="value">{formatPct(data.irr_tax_equity)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR Sponsor</label>
+          <div className="value">{formatPct(data.irr_sponsor)}</div>
+        </div>
+        <div className="metric-box">
+          <label>NPV Tax Equity ($)</label>
+          <div className="value">{formatNum(data.npv_tax_equity)}</div>
+        </div>
+        <div className="metric-box">
+          <label>NPV Sponsor ($)</label>
+          <div className="value">{formatNum(data.npv_sponsor)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={rows.map((r) => r.year)}
+        series={[
+          { label: 'Tax Equity CF ($)', data: data.cash_flows_tax_equity },
+          { label: 'Sponsor CF ($)', data: data.cash_flows_sponsor },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Tax Equity CF ($)</th>
+            <th>Sponsor CF ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 30).map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{formatNum(r.te)}</td>
+              <td>{r.sponsor != null ? formatNum(r.sponsor) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 30 && (
+        <p className="mt-2 text-muted text-[0.8125rem]">Showing years 0–29 of {rows.length}.</p>
+      )}
+    </div>
+  )
+}
+
+export function ResultsAllEquityFlip({ data }: FlipResultsProps) {
+  return <ResultsLeveragedFlip data={data} />
+}
+
+export function ResultsSaleLeaseback({ data }: { data: SaleLeasebackResponse }) {
+  const rows = data.cash_flows_lessor.map((cf, i) => ({
+    year: i,
+    lessor: cf,
+    lessee: data.cash_flows_lessee[i] ?? null,
+  }))
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>IRR Lessor</label>
+          <div className="value">{formatPct(data.irr_lessor)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR Lessee</label>
+          <div className="value">{formatPct(data.irr_lessee)}</div>
+        </div>
+        <div className="metric-box">
+          <label>NPV Lessor ($)</label>
+          <div className="value">{formatNum(data.npv_lessor)}</div>
+        </div>
+        <div className="metric-box">
+          <label>NPV Lessee ($)</label>
+          <div className="value">{formatNum(data.npv_lessee)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={rows.map((r) => r.year)}
+        series={[
+          { label: 'Lessor CF ($)', data: data.cash_flows_lessor },
+          { label: 'Lessee CF ($)', data: data.cash_flows_lessee },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Lessor CF ($)</th>
+            <th>Lessee CF ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 30).map((r) => (
+            <tr key={r.year}>
+              <td>{r.year}</td>
+              <td>{formatNum(r.lessor)}</td>
+              <td>{r.lessee != null ? formatNum(r.lessee) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 30 && (
+        <p className="mt-2 text-muted text-[0.8125rem]">Showing years 0–29 of {rows.length}.</p>
+      )}
+    </div>
+  )
+}

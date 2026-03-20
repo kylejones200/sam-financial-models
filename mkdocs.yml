@@ -1,0 +1,24 @@
+# MkDocs configuration for Read the Docs
+site_name: SAM Financial Models
+site_description: Financial models for renewable energy project cash flows and metrics
+site_url: https://sam-financial-models.readthedocs.io/
+repo_url: https://github.com/your-org/electricity-retail
+docs_dir: docs
+edit_uri: edit/main/docs/
+
+nav:
+ - Home: index.md
+ - Overview: overview.md
+ - Financial Model Types: financial-model-types.md
+ - Cash Flow Structure: cash-flow-structure.md
+ - Financial Metrics: financial-metrics.md
+ - Ownership Structures: ownership-structures.md
+ - Incentives and Taxes: incentives-and-taxes.md
+ - Modeling Assumptions: modeling-assumptions.md
+ - Example Workflows: example-workflows.md
+
+plugins:
+ - search
+
+theme:
+ name: readthedocs
