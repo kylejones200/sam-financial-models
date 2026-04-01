@@ -12,39 +12,39 @@ from app.routers.ppa_community_solar import router as ppa_community_solar_router
 app = FastAPI(title="SAM Financial Models API", version="0.1.0")
 
 app.add_middleware(
- CORSMiddleware,
- allow_origins=[
- "http://localhost:5173",
- "http://127.0.0.1:5173",
- "http://localhost:3000",
- "http://127.0.0.1:3000",
- "null", # file:// in some browsers
- ],
- allow_credentials=True,
- allow_methods=["*"],
- allow_headers=["*"],
+CORSMiddleware,
+allow_origins=[
+"http://localhost:5173",
+"http://127.0.0.1:5173",
+"http://localhost:3000",
+"http://127.0.0.1:3000",
+"null", # file:// in some browsers
+],
+allow_credentials=True,
+allow_methods=["*"],
+allow_headers=["*"],
 )
 
 @app.get("/")
 def root():
- return {
- "message": "SAM Financial Models API",
- "docs": "/docs",
- "health": "/health",
- "endpoints": [
- "POST /ppa/single-owner/compute",
- "POST /ppa/single-owner/solve-ppa (target IRR → PPA price)",
- "POST /ppa/leveraged-flip/compute",
- "POST /ppa/all-equity-flip/compute",
- "POST /ppa/sale-leaseback/compute",
- "POST /ppa/merchant/compute",
- "POST /ppa/community-solar/compute",
- ],
- }
+    return {
+    "message": "SAM Financial Models API",
+    "docs": "/docs",
+    "health": "/health",
+    "endpoints": [
+    "POST /ppa/single-owner/compute",
+    "POST /ppa/single-owner/solve-ppa (target IRR → PPA price)",
+    "POST /ppa/leveraged-flip/compute",
+    "POST /ppa/all-equity-flip/compute",
+    "POST /ppa/sale-leaseback/compute",
+    "POST /ppa/merchant/compute",
+    "POST /ppa/community-solar/compute",
+    ],
+    }
 
 @app.get("/health")
 def health():
- return JSONResponse({"status": "ok"})
+    return JSONResponse({"status": "ok"})
 
 
 FAVICON_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
@@ -55,7 +55,7 @@ FAVICON_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fi
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
- return Response(content=FAVICON_SVG, media_type="image/svg+xml")
+    return Response(content=FAVICON_SVG, media_type="image/svg+xml")
 
 app.include_router(ppa_single_owner_router, prefix="/ppa", tags=["ppa"]) 
 app.include_router(ppa_leveraged_flip_router, prefix="/ppa", tags=["ppa"]) 

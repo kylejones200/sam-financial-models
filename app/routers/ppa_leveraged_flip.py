@@ -7,78 +7,78 @@ from app.services.ppa_leveraged_flip import compute_ppa_leveraged_flip
 router = APIRouter()
 
 class LeveragedFlipRequest(BaseModel):
- # Analysis and discounting
- analysis_years: int = Field(25, ge=1)
- discount_rate: float = Field(0.07, ge=-0.99)
+    # Analysis and discounting
+    analysis_years: int = Field(25, ge=1)
+    discount_rate: float = Field(0.07, ge=-0.99)
 
- # Project operations
- capex: float = Field(..., ge=0.0)
- sales_tax_rate: float = Field(0.0, ge=0.0, le=1.0)
- fixed_om: float = Field(0.0, ge=0.0)
- var_om_per_kwh: float = Field(0.0, ge=0.0)
- om_escalation: float = Field(0.0)
- property_tax_rate: float = Field(0.0, ge=0.0, le=0.1)
- insurance_rate: float = Field(0.0, ge=0.0, le=0.1)
- land_lease_y1: float = Field(0.0, ge=0.0)
- land_lease_escalation: float = Field(0.0)
+    # Project operations
+    capex: float = Field(..., ge=0.0)
+    sales_tax_rate: float = Field(0.0, ge=0.0, le=1.0)
+    fixed_om: float = Field(0.0, ge=0.0)
+    var_om_per_kwh: float = Field(0.0, ge=0.0)
+    om_escalation: float = Field(0.0)
+    property_tax_rate: float = Field(0.0, ge=0.0, le=0.1)
+    insurance_rate: float = Field(0.0, ge=0.0, le=0.1)
+    land_lease_y1: float = Field(0.0, ge=0.0)
+    land_lease_escalation: float = Field(0.0)
 
- energy_year1_kwh: float = Field(..., ge=0.0)
- degradation: float = Field(0.005, ge=0.0, le=0.2)
+    energy_year1_kwh: float = Field(..., ge=0.0)
+    degradation: float = Field(0.005, ge=0.0, le=0.2)
 
- ppa_price_y1: float = Field(..., ge=0.0)
- ppa_escalation: float = Field(0.0)
+    ppa_price_y1: float = Field(..., ge=0.0)
+    ppa_escalation: float = Field(0.0)
 
- # Revenue detail
- revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
- tou_prices_y1: List[float] | None = None
- tou_shares: List[float] | None = None
- tou_escalation: float = 0.0
- hourly_prices_y1: List[float] | None = None # length 8760
- hourly_energy_kwh_y1: List[float] | None = None # length 8760
- hourly_escalation: float = 0.0
+    # Revenue detail
+    revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
+    tou_prices_y1: List[float] | None = None
+    tou_shares: List[float] | None = None
+    tou_escalation: float = 0.0
+    hourly_prices_y1: List[float] | None = None # length 8760
+    hourly_energy_kwh_y1: List[float] | None = None # length 8760
+    hourly_escalation: float = 0.0
 
- # Debt
- debt_fraction: float = Field(0.5, ge=0.0, le=0.95)
- debt_rate: float = Field(0.06, ge=0.0)
- debt_term: int = Field(18, ge=0)
- debt_sculpt: bool = Field(False)
- target_dscr: float = Field(1.3, ge=1.0)
- construction_months: int = Field(0, ge=0)
- construction_interest_rate: float = Field(0.0, ge=0.0)
- upfront_fee_rate: float = Field(0.0, ge=0.0, le=0.1)
- dsra_months: int = Field(0, ge=0)
+    # Debt
+    debt_fraction: float = Field(0.5, ge=0.0, le=0.95)
+    debt_rate: float = Field(0.06, ge=0.0)
+    debt_term: int = Field(18, ge=0)
+    debt_sculpt: bool = Field(False)
+    target_dscr: float = Field(1.3, ge=1.0)
+    construction_months: int = Field(0, ge=0)
+    construction_interest_rate: float = Field(0.0, ge=0.0)
+    upfront_fee_rate: float = Field(0.0, ge=0.0, le=0.1)
+    dsra_months: int = Field(0, ge=0)
 
- # Taxes & incentives
- tax_rate: float = Field(0.21, ge=0.0, le=1.0)
- macrs_class_years: int = Field(5)
- itc_fraction: float = Field(0.3, ge=0.0, le=1.0)
- itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
- itc_timing_year0: bool = True
- itc_alloc_te_fraction: float = Field(0.99, ge=0.0, le=1.0)
+    # Taxes & incentives
+    tax_rate: float = Field(0.21, ge=0.0, le=1.0)
+    macrs_class_years: int = Field(5)
+    itc_fraction: float = Field(0.3, ge=0.0, le=1.0)
+    itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
+    itc_timing_year0: bool = True
+    itc_alloc_te_fraction: float = Field(0.99, ge=0.0, le=1.0)
 
- ptc_per_kwh: float = Field(0.0, ge=0.0)
- ptc_years: int = Field(0, ge=0)
+    ptc_per_kwh: float = Field(0.0, ge=0.0)
+    ptc_years: int = Field(0, ge=0)
 
- # Partnership structure
- tax_equity_investment: float = Field(..., ge=0.0, description="Dollars invested by tax equity at close")
- cash_share_preflip_te: float = Field(0.99, ge=0.0, le=1.0)
- taxable_share_preflip_te: float = Field(0.99, ge=0.0, le=1.0)
- cash_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
- taxable_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
+    # Partnership structure
+    tax_equity_investment: float = Field(..., ge=0.0, description="Dollars invested by tax equity at close")
+    cash_share_preflip_te: float = Field(0.99, ge=0.0, le=1.0)
+    taxable_share_preflip_te: float = Field(0.99, ge=0.0, le=1.0)
+    cash_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
+    taxable_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
 
- target_irr_te: float = Field(0.07, ge=-0.99)
- max_flip_year: int = Field(15, ge=1)
+    target_irr_te: float = Field(0.07, ge=-0.99)
+    max_flip_year: int = Field(15, ge=1)
 
 class LeveragedFlipResponse(BaseModel):
- flip_year: int
- irr_tax_equity: Optional[float]
- irr_sponsor: Optional[float]
- npv_tax_equity: float
- npv_sponsor: float
- cash_flows_tax_equity: List[float]
- cash_flows_sponsor: List[float]
+    flip_year: int
+    irr_tax_equity: Optional[float]
+    irr_sponsor: Optional[float]
+    npv_tax_equity: float
+    npv_sponsor: float
+    cash_flows_tax_equity: List[float]
+    cash_flows_sponsor: List[float]
 
 @router.post("/leveraged-flip/compute", response_model=LeveragedFlipResponse)
 def compute(req: LeveragedFlipRequest):
- result = compute_ppa_leveraged_flip(req)
- return LeveragedFlipResponse(**result)
+    result = compute_ppa_leveraged_flip(req)
+    return LeveragedFlipResponse(**result)
