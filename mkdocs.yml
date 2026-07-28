@@ -2,7 +2,7 @@
 site_name: SAM Financial Models
 site_description: Financial models for renewable energy project cash flows and metrics
 site_url: https://sam-financial-models.readthedocs.io/
-repo_url: https://github.com/your-org/electricity-retail
+repo_url: https://github.com/kylejones200/sam-financial-models
 docs_dir: docs
 edit_uri: edit/main/docs/
 
