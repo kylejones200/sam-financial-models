@@ -11,7 +11,7 @@ def _series_with_degradation(y1: float, degr: float, n: int) -> List[float]:
             s[y] = y1
         else:
             s[y] = s[y - 1] * (1 - degr)
-            return s
+    return s
 
 
 def _series_with_escalation(y1: float, esc: float, n: int) -> List[float]:
@@ -21,7 +21,7 @@ def _series_with_escalation(y1: float, esc: float, n: int) -> List[float]:
             s[y] = y1
         else:
             s[y] = s[y - 1] * (1 + esc)
-            return s
+    return s
 
 
 def compute_ppa_all_equity_flip(req) -> Dict:
@@ -46,130 +46,132 @@ def compute_ppa_all_equity_flip(req) -> Dict:
                     p_i = hp[i] * price_factor
                     e_tot += e_i
                     r_tot += e_i * p_i
-                    energy[y] = e_tot
-                    revenue[y] = r_tot
-                    ppa_price[y] = (r_tot / e_tot) if e_tot > 0 else 0.0
+                energy[y] = e_tot
+                revenue[y] = r_tot
+                ppa_price[y] = (r_tot / e_tot) if e_tot > 0 else 0.0
+        else:
+            mode = 'simple'
+
+    if mode == 'tou' and getattr(req, 'tou_prices_y1', None) and getattr(req, 'tou_shares', None):
+        prices = req.tou_prices_y1
+        shares = req.tou_shares
+        if len(prices) == len(shares) and abs(sum(shares) - 1.0) <= 1e-6:
+            for y in range(1, n + 1):
+                esc_factor = (1 + getattr(req, 'tou_escalation', 0.0)) ** (y - 1)
+                avg_price = sum((prices[i] * esc_factor) * shares[i] for i in range(len(prices)))
+                if y == 1:
+                    energy[y] = req.energy_year1_kwh
                 else:
-                    mode = 'simple'
-                    if mode == 'tou' and getattr(req, 'tou_prices_y1', None) and getattr(req, 'tou_shares', None):
-                        prices = req.tou_prices_y1
-                        shares = req.tou_shares
-                        if len(prices) == len(shares) and abs(sum(shares) - 1.0) <= 1e-6:
-                            for y in range(1, n + 1):
-                                esc_factor = (1 + getattr(req, 'tou_escalation', 0.0)) ** (y - 1)
-                                avg_price = sum((prices[i] * esc_factor) * shares[i] for i in range(len(prices)))
-                                if y == 1:
-                                    energy[y] = req.energy_year1_kwh
-                                else:
-                                    energy[y] = energy[y - 1] * (1 - req.degradation)
-                                    ppa_price[y] = avg_price
-                                    revenue[y] = energy[y] * avg_price
-                            else:
-                                mode = 'simple'
-                                if mode == 'simple':
-                                    energy = _series_with_degradation(req.energy_year1_kwh, req.degradation, n)
-                                    ppa_price = _series_with_escalation(req.ppa_price_y1, req.ppa_escalation, n)
-                                    for y in range(1, n + 1):
-                                        revenue[y] = energy[y] * ppa_price[y]
+                    energy[y] = energy[y - 1] * (1 - req.degradation)
+                ppa_price[y] = avg_price
+                revenue[y] = energy[y] * avg_price
+        else:
+            mode = 'simple'
 
-                                        # O&M with property/insurance and land lease
-                                        fixed_om = [0.0] * (n + 1)
-                                        var_om = [0.0] * (n + 1)
-                                        sales_tax = req.capex * req.sales_tax_rate
-                                        assessed_base = req.capex + sales_tax
-                                        prop_ins_base_y1 = assessed_base * (req.property_tax_rate + req.insurance_rate)
-                                        for y in range(1, n + 1):
-                                            base_fixed = req.fixed_om * ((1 + req.om_escalation) ** (y - 1))
-                                            prop_ins_y = prop_ins_base_y1 * ((1 + req.om_escalation) ** (y - 1))
-                                            land_lease_y = req.land_lease_y1 * ((1 + req.land_lease_escalation) ** (y - 1)) if hasattr(req, 'land_lease_y1') else 0.0
-                                            fixed_om[y] = base_fixed + prop_ins_y + land_lease_y
-                                            var_om[y] = req.var_om_per_kwh * energy[y]
+    if mode == 'simple':
+        energy = _series_with_degradation(req.energy_year1_kwh, req.degradation, n)
+        ppa_price = _series_with_escalation(req.ppa_price_y1, req.ppa_escalation, n)
+        for y in range(1, n + 1):
+            revenue[y] = energy[y] * ppa_price[y]
 
-                                            # Incentives and depreciation
-                                            itc_total = req.capex * req.itc_fraction
-                                            dep_basis = assessed_base - req.itc_basis_reduction_fraction * itc_total
-                                            depreciation = macrs_schedule(req.macrs_class_years, n, dep_basis)
+    # O&M with property/insurance and land lease
+    fixed_om = [0.0] * (n + 1)
+    var_om = [0.0] * (n + 1)
+    sales_tax = req.capex * req.sales_tax_rate
+    assessed_base = req.capex + sales_tax
+    prop_ins_base_y1 = assessed_base * (req.property_tax_rate + req.insurance_rate)
+    for y in range(1, n + 1):
+        base_fixed = req.fixed_om * ((1 + req.om_escalation) ** (y - 1))
+        prop_ins_y = prop_ins_base_y1 * ((1 + req.om_escalation) ** (y - 1))
+        land_lease_y = req.land_lease_y1 * ((1 + req.land_lease_escalation) ** (y - 1)) if hasattr(req, 'land_lease_y1') else 0.0
+        fixed_om[y] = base_fixed + prop_ins_y + land_lease_y
+        var_om[y] = req.var_om_per_kwh * energy[y]
 
-                                            # EBITDA and CAD (no debt)
-                                            ebitda = [0.0] * (n + 1)
-                                            for y in range(1, n + 1):
-                                                ebitda[y] = revenue[y] - fixed_om[y] - var_om[y]
+    # Incentives and depreciation
+    itc_total = req.capex * req.itc_fraction
+    dep_basis = assessed_base - req.itc_basis_reduction_fraction * itc_total
+    depreciation = macrs_schedule(req.macrs_class_years, n, dep_basis)
 
-                                                # PTC series (allocated like taxable share)
-                                                ptc = [0.0] * (n + 1)
-                                                for y in range(1, min(req.ptc_years, n) + 1):
-                                                    ptc[y] = req.ptc_per_kwh * energy[y]
+    # EBITDA and CAD (no debt)
+    ebitda = [0.0] * (n + 1)
+    for y in range(1, n + 1):
+        ebitda[y] = revenue[y] - fixed_om[y] - var_om[y]
 
-                                                    def evaluate_with_flip(flip_year: int) -> tuple[list[float], list[float]]:
-                                                        te_cf = [0.0] * (n + 1)
-                                                        sp_cf = [0.0] * (n + 1)
+    # PTC series (allocated like taxable share)
+    ptc = [0.0] * (n + 1)
+    for y in range(1, min(req.ptc_years, n) + 1):
+        ptc[y] = req.ptc_per_kwh * energy[y]
 
-                                                        # Year 0 equity contributions
-                                                        # Include IDC in total spend
-                                                        base_capex_spend = req.capex + sales_tax
-                                                        idc = compute_idc(base_capex_spend, req.construction_months, req.construction_interest_rate)
-                                                        total_capex_spend = base_capex_spend + idc
-                                                        te_cf[0] = -req.tax_equity_investment
-                                                        sponsor_equity = total_capex_spend - req.tax_equity_investment
-                                                        sp_cf[0] = -sponsor_equity
+    def evaluate_with_flip(flip_year: int) -> Tuple[List[float], List[float]]:
+        te_cf = [0.0] * (n + 1)
+        sp_cf = [0.0] * (n + 1)
 
-                                                        # ITC timing and allocation
-                                                        if req.itc_fraction > 0:
-                                                            alloc_te = req.itc_alloc_te_fraction
-                                                            itc_te = itc_total * alloc_te
-                                                            itc_sp = itc_total * (1 - alloc_te)
-                                                            if req.itc_timing_year0:
-                                                                te_cf[0] += itc_te
-                                                                sp_cf[0] += itc_sp
-                                                            else:
-                                                                te_cf[1] += itc_te
-                                                                sp_cf[1] += itc_sp
+        # Year 0 equity contributions
+        # Include IDC in total spend
+        base_capex_spend = req.capex + sales_tax
+        idc = compute_idc(base_capex_spend, req.construction_months, req.construction_interest_rate)
+        total_capex_spend = base_capex_spend + idc
+        te_cf[0] = -req.tax_equity_investment
+        sponsor_equity = total_capex_spend - req.tax_equity_investment
+        sp_cf[0] = -sponsor_equity
 
-                                                                for y in range(1, n + 1):
-                                                                    preflip = y <= flip_year
-                                                                    cash_share_te = req.cash_share_preflip_te if preflip else req.cash_share_postflip_te
-                                                                    tax_share_te = req.taxable_share_preflip_te if preflip else req.taxable_share_postflip_te
-                                                                    cash_share_sp = 1.0 - cash_share_te
-                                                                    tax_share_sp = 1.0 - tax_share_te
+        # ITC timing and allocation
+        if req.itc_fraction > 0:
+            alloc_te = req.itc_alloc_te_fraction
+            itc_te = itc_total * alloc_te
+            itc_sp = itc_total * (1 - alloc_te)
+            if req.itc_timing_year0:
+                te_cf[0] += itc_te
+                sp_cf[0] += itc_sp
+            else:
+                te_cf[1] += itc_te
+                sp_cf[1] += itc_sp
 
-                                                                    # Cash allocations
-                                                                    te_cf[y] += ebitda[y] * cash_share_te
-                                                                    sp_cf[y] += ebitda[y] * cash_share_sp
+        for y in range(1, n + 1):
+            preflip = y <= flip_year
+            cash_share_te = req.cash_share_preflip_te if preflip else req.cash_share_postflip_te
+            tax_share_te = req.taxable_share_preflip_te if preflip else req.taxable_share_postflip_te
+            cash_share_sp = 1.0 - cash_share_te
+            tax_share_sp = 1.0 - tax_share_te
 
-                                                                    # Taxable income pass-through
-                                                                    taxable_income = ebitda[y] - depreciation[y]
-                                                                    te_tax = -tax_share_te * taxable_income * req.tax_rate
-                                                                    sp_tax = -tax_share_sp * taxable_income * req.tax_rate
-                                                                    te_cf[y] += te_tax
-                                                                    sp_cf[y] += sp_tax
+            # Cash allocations
+            te_cf[y] += ebitda[y] * cash_share_te
+            sp_cf[y] += ebitda[y] * cash_share_sp
 
-                                                                    # PTC credit
-                                                                    if ptc[y] != 0.0:
-                                                                        te_cf[y] += ptc[y] * tax_share_te
-                                                                        sp_cf[y] += ptc[y] * tax_share_sp
+            # Taxable income pass-through
+            taxable_income = ebitda[y] - depreciation[y]
+            te_tax = -tax_share_te * taxable_income * req.tax_rate
+            sp_tax = -tax_share_sp * taxable_income * req.tax_rate
+            te_cf[y] += te_tax
+            sp_cf[y] += sp_tax
 
-                                                                        return te_cf, sp_cf
+            # PTC credit
+            if ptc[y] != 0.0:
+                te_cf[y] += ptc[y] * tax_share_te
+                sp_cf[y] += ptc[y] * tax_share_sp
 
-                                                                    best_flip = req.max_flip_year
-                                                                    te_cf_best, sp_cf_best = evaluate_with_flip(best_flip)
+        return te_cf, sp_cf
 
-                                                                    for y in range(1, req.max_flip_year + 1):
-                                                                        te_cf_trial, sp_cf_trial = evaluate_with_flip(y)
-                                                                        te_irr_partial = irr(te_cf_trial[: y + 1])
-                                                                        if te_irr_partial is not None and te_irr_partial >= req.target_irr_te:
-                                                                            best_flip = y
-                                                                            te_cf_best, sp_cf_best = te_cf_trial, sp_cf_trial
-                                                                            break
+    best_flip = req.max_flip_year
+    te_cf_best, sp_cf_best = evaluate_with_flip(best_flip)
 
-                                                                        irr_te = irr(te_cf_best)
-                                                                        irr_sp = irr(sp_cf_best)
+    for y in range(1, req.max_flip_year + 1):
+        te_cf_trial, sp_cf_trial = evaluate_with_flip(y)
+        te_irr_partial = irr(te_cf_trial[: y + 1])
+        if te_irr_partial is not None and te_irr_partial >= req.target_irr_te:
+            best_flip = y
+            te_cf_best, sp_cf_best = te_cf_trial, sp_cf_trial
+            break
 
-                                                                        return {
-                                                                        "flip_year": best_flip,
-                                                                        "irr_tax_equity": irr_te,
-                                                                        "irr_sponsor": irr_sp,
-                                                                        "npv_tax_equity": _npv(req.discount_rate, te_cf_best),
-                                                                        "npv_sponsor": _npv(req.discount_rate, sp_cf_best),
-                                                                        "cash_flows_tax_equity": te_cf_best,
-                                                                        "cash_flows_sponsor": sp_cf_best,
-                                                                        }
+    irr_te = irr(te_cf_best)
+    irr_sp = irr(sp_cf_best)
+
+    return {
+    "flip_year": best_flip,
+    "irr_tax_equity": irr_te,
+    "irr_sponsor": irr_sp,
+    "npv_tax_equity": _npv(req.discount_rate, te_cf_best),
+    "npv_sponsor": _npv(req.discount_rate, sp_cf_best),
+    "cash_flows_tax_equity": te_cf_best,
+    "cash_flows_sponsor": sp_cf_best,
+    }

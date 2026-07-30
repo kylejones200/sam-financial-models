@@ -110,10 +110,10 @@ def solve_ppa(req: PPASingleOwnerSolveRequest):
         400,
         detail="solve-ppa is only supported for revenue_mode='simple'. Use compute with explicit ppa_price_y1 for tou/hourly.",
         )
-        result = solve_ppa_price_for_target_irr(
-        req,
-        target_irr=req.target_irr,
-        ppa_min=req.ppa_price_y1_min,
-        ppa_max=req.ppa_price_y1_max,
-        )
-        return PPASingleOwnerSolveResponse(**result)
+    result = solve_ppa_price_for_target_irr(
+    req,
+    target_irr=req.target_irr,
+    ppa_min=req.ppa_price_y1_min,
+    ppa_max=req.ppa_price_y1_max,
+    )
+    return PPASingleOwnerSolveResponse(**result)
