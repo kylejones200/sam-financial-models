@@ -2,11 +2,18 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from app.routers._validators import (
+    IncentiveValidatorMixin,
+    MacrsClass,
+    RevenueMode,
+    RevenueModeValidatorMixin,
+)
+
 from app.services.ppa_all_equity_flip import compute_ppa_all_equity_flip
 
 router = APIRouter()
 
-class AllEquityFlipRequest(BaseModel):
+class AllEquityFlipRequest(RevenueModeValidatorMixin, IncentiveValidatorMixin):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
 
@@ -27,7 +34,7 @@ class AllEquityFlipRequest(BaseModel):
     ppa_escalation: float = Field(0.0)
 
     # Revenue detail
-    revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
+    revenue_mode: RevenueMode = Field("simple", description="Revenue model: simple|tou|hourly")
     tou_prices_y1: List[float] | None = None
     tou_shares: List[float] | None = None
     tou_escalation: float = 0.0
@@ -36,7 +43,8 @@ class AllEquityFlipRequest(BaseModel):
     hourly_escalation: float = 0.0
 
     tax_rate: float = Field(0.21, ge=0.0, le=1.0)
-    macrs_class_years: int = Field(5)
+    macrs_class_years: MacrsClass = Field(5)
+    bonus_depreciation_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_fraction: float = Field(0.3, ge=0.0, le=1.0)
     itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
     itc_timing_year0: bool = True
@@ -54,6 +62,13 @@ class AllEquityFlipRequest(BaseModel):
     taxable_share_preflip_te: float = Field(0.99, ge=0.0, le=1.0)
     cash_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
     taxable_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
+
+    deficit_restoration_te: float = Field(
+    0.0, ge=0.0,
+    description="Tax equity deficit restoration obligation ($): how far its capital "
+    "account may go negative before loss allocations are suspended",
+    )
+    deficit_restoration_sponsor: float = Field(0.0, ge=0.0)
 
     target_irr_te: float = Field(0.07, ge=-0.99)
     max_flip_year: int = Field(15, ge=1)

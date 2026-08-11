@@ -102,13 +102,18 @@ def test_compute_returns_a_populated_dict(name, fn, fixture_name, request):
     result = fn(req)
     assert isinstance(result, dict), f"{name} returned {type(result).__name__}"
     assert result, f"{name} returned an empty dict"
-    # Every cash-flow series must span year 0 through the analysis horizon and
-    # carry at least one non-zero entry -- a series of zeros means the loop that
-    # fills it never ran.
+    # Every series must span year 0 through the analysis horizon.
     for key, value in result.items():
         if isinstance(value, list):
             assert len(value) == req.analysis_years + 1, f"{name}.{key} wrong length"
-            assert any(v != 0.0 for v in value), f"{name}.{key} is all zeros"
+
+    # Series that are driven by the revenue loop must carry a non-zero entry -- all
+    # zeros means the loop that fills them never ran. Financing series are exempt:
+    # an unlevered scenario has a legitimately empty debt service schedule.
+    FINANCING_KEYS = {"debt_service", "dscr", "interest", "taxes"}
+    for key, value in result.items():
+        if isinstance(value, list) and key not in FINANCING_KEYS:
+            assert any(v not in (0.0, None) for v in value), f"{name}.{key} is all zeros"
 
 
 @pytest.mark.parametrize("mode", ["simple", "tou", "hourly"])
@@ -178,14 +183,36 @@ def test_hourly_matches_simple_for_an_equivalent_flat_shape(single_owner):
         {"revenue_mode": "tou", "tou_prices_y1": [0.05, 0.09], "tou_shares": [0.7, 0.4]},
         {"revenue_mode": "tou", "tou_prices_y1": [0.05], "tou_shares": [0.6, 0.4]},
         {"revenue_mode": "hourly", "hourly_prices_y1": [0.06] * 10, "hourly_energy_kwh_y1": [1.0] * 10},
+        {"revenue_mode": "tou"},
+        {"revenue_mode": "tou", "tou_prices_y1": [0.05, 0.09]},
+        {"revenue_mode": "hourly"},
+        {"revenue_mode": "hourly", "hourly_prices_y1": [0.06] * 8760},
     ],
-    ids=["tou_shares_dont_sum", "tou_length_mismatch", "hourly_wrong_length"],
+    ids=[
+        "tou_shares_dont_sum",
+        "tou_length_mismatch",
+        "hourly_wrong_length",
+        "tou_no_arrays",
+        "tou_missing_shares",
+        "hourly_no_arrays",
+        "hourly_missing_energy",
+    ],
 )
-def test_invalid_mode_config_falls_back_to_simple(single_owner, override):
-    """Validation failures must fall back to simple mode, not return None."""
-    fallback = compute_ppa_single_owner(single_owner.model_copy(update=override))
-    simple = compute_ppa_single_owner(single_owner)
-    assert fallback["irr"] == pytest.approx(simple["irr"])
+def test_invalid_mode_config_is_rejected(single_owner, override):
+    """A revenue mode without usable data must raise, not silently model zero revenue.
+
+    Silently falling back to simple mode was defensible for malformed arrays, but the
+    same code path caught *missing* arrays too: mode stayed 'tou'/'hourly', no branch
+    ran, and energy and revenue stayed zero for the whole horizon while the endpoint
+    returned a confident NPV. Refusing to run is the only safe answer.
+    """
+    with pytest.raises(ValueError):
+        compute_ppa_single_owner(single_owner.model_copy(update=override))
+
+
+def test_unknown_revenue_mode_is_rejected(single_owner):
+    with pytest.raises(ValueError, match="revenue_mode"):
+        compute_ppa_single_owner(single_owner.model_copy(update={"revenue_mode": "banana"}))
 
 
 def test_solve_ppa_path_is_reachable(single_owner_solve):

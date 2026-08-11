@@ -68,12 +68,36 @@ def test_route_rejects_negative_capex(client, route, request):
 
 
 def test_solve_ppa_rejects_non_simple_revenue_modes(client, single_owner_solve):
-    for mode in ["tou", "hourly"]:
+    """A well-formed tou/hourly request is still refused -- the solver only bisects
+    on ppa_price_y1, which those modes do not use."""
+    from tests.conftest import HOURLY_PRICES, HOURLY_ENERGY
+
+    extras = {
+        "tou": {"tou_prices_y1": [0.05, 0.09], "tou_shares": [0.6, 0.4]},
+        "hourly": {"hourly_prices_y1": HOURLY_PRICES, "hourly_energy_kwh_y1": HOURLY_ENERGY},
+    }
+    for mode, extra in extras.items():
         body = single_owner_solve.model_dump()
         body["revenue_mode"] = mode
+        body.update(extra)
         resp = client.post("/ppa/single-owner/solve-ppa", json=body)
-        assert resp.status_code == 400
+        assert resp.status_code == 400, mode
         assert "revenue_mode='simple'" in resp.json()["detail"]
+
+
+def test_incomplete_revenue_mode_is_a_422(client, single_owner):
+    """revenue_mode naming arrays it does not supply must never reach the model."""
+    for mode in ["tou", "hourly"]:
+        body = single_owner.model_dump()
+        body["revenue_mode"] = mode
+        resp = client.post("/ppa/single-owner/compute", json=body)
+        assert resp.status_code == 422, mode
+
+
+def test_unsupported_macrs_class_is_a_422(client, single_owner):
+    body = single_owner.model_dump()
+    body["macrs_class_years"] = 9
+    assert client.post("/ppa/single-owner/compute", json=body).status_code == 422
 
 
 def test_solve_ppa_returns_the_solved_price(client, single_owner_solve):

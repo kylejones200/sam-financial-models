@@ -2,11 +2,21 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from app.routers._validators import (
+    DebtValidatorMixin,
+    IncentiveValidatorMixin,
+    MacrsClass,
+    RevenueMode,
+    RevenueModeValidatorMixin,
+)
+
 from app.services.ppa_single_owner import compute_ppa_single_owner, solve_ppa_price_for_target_irr
 
 router = APIRouter()
 
-class PPASingleOwnerRequest(BaseModel):
+class PPASingleOwnerRequest(
+    RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
+):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
 
@@ -27,7 +37,7 @@ class PPASingleOwnerRequest(BaseModel):
     ppa_escalation: float = Field(0.0, description="Annual fractional escalation of PPA price")
 
     # Revenue detail
-    revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
+    revenue_mode: RevenueMode = Field("simple", description="Revenue model: simple|tou|hourly")
     tou_prices_y1: List[float] | None = None
     tou_shares: List[float] | None = None # must sum to 1 if provided
     tou_escalation: float = 0.0
@@ -39,7 +49,12 @@ class PPASingleOwnerRequest(BaseModel):
     debt_rate: float = Field(0.0, ge=0.0)
     debt_term: int = Field(0, ge=0)
     debt_sculpt: bool = Field(False, description="Enable DSCR-based debt sculpting")
-    target_dscr: float = Field(1.3, ge=1.0, description="Target DSCR for sculpting")
+    size_debt_to_dscr: bool = Field(
+    False,
+    description="Size debt to the PV of CFADS/target_dscr instead of debt_fraction. "
+    "Without this, target_dscr does not constrain the debt amount.",
+    )
+    target_dscr: float = Field(1.3, ge=1.0, description="Target DSCR for sizing and sculpting")
 
     # Construction financing
     construction_months: int = Field(0, ge=0, description="Construction duration in months for IDC calculation")
@@ -53,7 +68,7 @@ class PPASingleOwnerRequest(BaseModel):
     state_tax_rate: float = Field(0.0, ge=0.0, le=0.2)
     state_tax_deductible_from_federal: bool = Field(True)
 
-    macrs_class_years: int = Field(5, description="MACRS class life in years (5, 7, 15 supported)")
+    macrs_class_years: MacrsClass = Field(5, description="MACRS class life in years")
     bonus_depreciation_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
@@ -74,14 +89,23 @@ class PPASingleOwnerRequest(BaseModel):
 class PPASingleOwnerResponse(BaseModel):
     npv: float
     irr: Optional[float]
-    lcoe: float
+    lcoe: float = Field(
+    ..., description="Unlevered after-tax LCOE ($/kWh); independent of capital structure"
+    )
     cash_flows_equity: List[float]
-    cash_flows_project: List[float]
+    cash_flows_project: List[float] = Field(
+    ..., description="Unlevered project cash flow: excludes debt service and the interest tax shield"
+    )
     energy_kwh: List[float]
     ppa_price: List[float]
     depreciation: List[float]
     interest: List[float]
-    taxes: List[float]
+    taxes: List[float] = Field(..., description="Levered total tax (federal + state), never negative")
+    debt_service: List[float]
+    dscr: List[Optional[float]] = Field(
+    ..., description="CFADS / debt service per year; null in years with no debt service"
+    )
+    debt_amount: float
 
 
 class PPASingleOwnerSolveRequest(PPASingleOwnerRequest):
@@ -93,7 +117,16 @@ class PPASingleOwnerSolveRequest(PPASingleOwnerRequest):
 
 
 class PPASingleOwnerSolveResponse(PPASingleOwnerResponse):
-    ppa_price_y1_solved: float = Field(..., description="PPA price ($/kWh) that achieves target_irr")
+    ppa_price_y1_solved: float = Field(..., description="PPA price ($/kWh) the solver returned")
+    converged: bool = Field(
+    ...,
+    description="False when target_irr is unreachable within the search bounds; "
+    "ppa_price_y1_solved is then only the closest price sampled, not a solution",
+    )
+    achieved_irr: Optional[float] = Field(
+    ..., description="Equity IRR actually produced by ppa_price_y1_solved"
+    )
+    solve_message: str
 
 
 @router.post("/single-owner/compute", response_model=PPASingleOwnerResponse)

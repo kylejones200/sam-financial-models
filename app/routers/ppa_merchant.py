@@ -2,11 +2,21 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from typing import List
 
+from app.routers._validators import (
+    DebtValidatorMixin,
+    IncentiveValidatorMixin,
+    MacrsClass,
+    RevenueMode,
+    RevenueModeValidatorMixin,
+)
+
 from app.services.ppa_merchant import compute_merchant
 
 router = APIRouter()
 
-class MerchantRequest(BaseModel):
+class MerchantRequest(
+    RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
+):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
 
@@ -27,7 +37,7 @@ class MerchantRequest(BaseModel):
     price_escalation: float = Field(0.0)
 
     # Revenue detail
-    revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
+    revenue_mode: RevenueMode = Field("simple", description="Revenue model: simple|tou|hourly")
     tou_prices_y1: List[float] | None = None
     tou_shares: List[float] | None = None # must sum to 1 if provided
     tou_escalation: float = 0.0
@@ -38,7 +48,7 @@ class MerchantRequest(BaseModel):
     tax_rate: float = Field(0.21, ge=0.0, le=1.0)
     state_tax_rate: float = Field(0.0, ge=0.0, le=0.2)
     state_tax_deductible_from_federal: bool = Field(True)
-    macrs_class_years: int = Field(5)
+    macrs_class_years: MacrsClass = Field(5)
     bonus_depreciation_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
@@ -47,10 +57,17 @@ class MerchantRequest(BaseModel):
     nol_carryforward: bool = Field(True)
     nol_limit_fraction: float = Field(0.8, ge=0.0, le=1.0)
 
+    ptc_per_kwh: float = Field(0.0, ge=0.0)
+    ptc_years: int = Field(0, ge=0)
+
     debt_fraction: float = Field(0.0, ge=0.0, le=1.0)
     debt_rate: float = Field(0.0, ge=0.0)
     debt_term: int = Field(0, ge=0)
     debt_sculpt: bool = Field(False)
+    size_debt_to_dscr: bool = Field(
+    False,
+    description="Size debt to the PV of CFADS/target_dscr instead of debt_fraction",
+    )
     target_dscr: float = Field(1.3, ge=1.0)
     construction_months: int = Field(0, ge=0)
     construction_interest_rate: float = Field(0.0, ge=0.0)
@@ -61,6 +78,10 @@ class MerchantResponse(BaseModel):
     npv: float
     irr: float | None
     cash_flows_equity: List[float]
+    taxes: List[float]
+    debt_service: List[float]
+    dscr: List[float | None]
+    debt_amount: float
 
 @router.post("/merchant/compute", response_model=MerchantResponse)
 def compute(req: MerchantRequest):

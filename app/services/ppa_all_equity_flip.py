@@ -1,98 +1,33 @@
 from __future__ import annotations
 from typing import Dict, List, Tuple
 
-from app.services.finance_core import irr, macrs_schedule, compute_idc, npv as _npv
-
-
-def _series_with_degradation(y1: float, degr: float, n: int) -> List[float]:
-    s = [0.0] * (n + 1)
-    for y in range(1, n + 1):
-        if y == 1:
-            s[y] = y1
-        else:
-            s[y] = s[y - 1] * (1 - degr)
-    return s
-
-
-def _series_with_escalation(y1: float, esc: float, n: int) -> List[float]:
-    s = [0.0] * (n + 1)
-    for y in range(1, n + 1):
-        if y == 1:
-            s[y] = y1
-        else:
-            s[y] = s[y - 1] * (1 + esc)
-    return s
+from app.services.common import (
+CapitalAccount,
+build_depreciation,
+build_energy_and_revenue,
+build_operating_costs,
+itc_and_depreciable_basis,
+)
+from app.services.finance_core import irr, compute_idc, npv as _npv
 
 
 def compute_ppa_all_equity_flip(req) -> Dict:
     n = req.analysis_years
 
-    # Revenue modes
-    energy = [0.0] * (n + 1)
-    ppa_price = [0.0] * (n + 1)
-    revenue = [0.0] * (n + 1)
-    mode = getattr(req, 'revenue_mode', 'simple')
-    if mode == 'hourly' and getattr(req, 'hourly_prices_y1', None) and getattr(req, 'hourly_energy_kwh_y1', None):
-        hp = req.hourly_prices_y1
-        he = req.hourly_energy_kwh_y1
-        if len(hp) == 8760 and len(he) == 8760:
-            for y in range(1, n + 1):
-                deg_factor = (1 - req.degradation) ** (y - 1)
-                price_factor = (1 + getattr(req, 'hourly_escalation', 0.0)) ** (y - 1)
-                e_tot = 0.0
-                r_tot = 0.0
-                for i in range(8760):
-                    e_i = he[i] * deg_factor
-                    p_i = hp[i] * price_factor
-                    e_tot += e_i
-                    r_tot += e_i * p_i
-                energy[y] = e_tot
-                revenue[y] = r_tot
-                ppa_price[y] = (r_tot / e_tot) if e_tot > 0 else 0.0
-        else:
-            mode = 'simple'
+    energy, _price, revenue = build_energy_and_revenue(req, n)
+    fixed_om, var_om = build_operating_costs(req, n, energy)
 
-    if mode == 'tou' and getattr(req, 'tou_prices_y1', None) and getattr(req, 'tou_shares', None):
-        prices = req.tou_prices_y1
-        shares = req.tou_shares
-        if len(prices) == len(shares) and abs(sum(shares) - 1.0) <= 1e-6:
-            for y in range(1, n + 1):
-                esc_factor = (1 + getattr(req, 'tou_escalation', 0.0)) ** (y - 1)
-                avg_price = sum((prices[i] * esc_factor) * shares[i] for i in range(len(prices)))
-                if y == 1:
-                    energy[y] = req.energy_year1_kwh
-                else:
-                    energy[y] = energy[y - 1] * (1 - req.degradation)
-                ppa_price[y] = avg_price
-                revenue[y] = energy[y] * avg_price
-        else:
-            mode = 'simple'
+    itc_total, dep_basis = itc_and_depreciable_basis(req, req.capex)
+    depreciation = build_depreciation(req, n, dep_basis)
 
-    if mode == 'simple':
-        energy = _series_with_degradation(req.energy_year1_kwh, req.degradation, n)
-        ppa_price = _series_with_escalation(req.ppa_price_y1, req.ppa_escalation, n)
-        for y in range(1, n + 1):
-            revenue[y] = energy[y] * ppa_price[y]
-
-    # O&M with property/insurance and land lease
-    fixed_om = [0.0] * (n + 1)
-    var_om = [0.0] * (n + 1)
     sales_tax = req.capex * req.sales_tax_rate
-    assessed_base = req.capex + sales_tax
-    prop_ins_base_y1 = assessed_base * (req.property_tax_rate + req.insurance_rate)
-    for y in range(1, n + 1):
-        base_fixed = req.fixed_om * ((1 + req.om_escalation) ** (y - 1))
-        prop_ins_y = prop_ins_base_y1 * ((1 + req.om_escalation) ** (y - 1))
-        land_lease_y = req.land_lease_y1 * ((1 + req.land_lease_escalation) ** (y - 1)) if hasattr(req, 'land_lease_y1') else 0.0
-        fixed_om[y] = base_fixed + prop_ins_y + land_lease_y
-        var_om[y] = req.var_om_per_kwh * energy[y]
+    base_capex_spend = req.capex + sales_tax
+    idc = compute_idc(base_capex_spend, req.construction_months, req.construction_interest_rate)
+    total_capex_spend = base_capex_spend + idc
+    sponsor_equity = total_capex_spend - req.tax_equity_investment
 
-    # Incentives and depreciation
-    itc_total = req.capex * req.itc_fraction
-    dep_basis = assessed_base - req.itc_basis_reduction_fraction * itc_total
-    depreciation = macrs_schedule(req.macrs_class_years, n, dep_basis)
-
-    # EBITDA and CAD (no debt)
+    # EBITDA is the whole of distributable cash: no debt, and no entity-level tax
+    # in a partnership.
     ebitda = [0.0] * (n + 1)
     for y in range(1, n + 1):
         ebitda[y] = revenue[y] - fixed_om[y] - var_om[y]
@@ -107,15 +42,20 @@ def compute_ppa_all_equity_flip(req) -> Dict:
         sp_cf = [0.0] * (n + 1)
 
         # Year 0 equity contributions
-        # Include IDC in total spend
-        base_capex_spend = req.capex + sales_tax
-        idc = compute_idc(base_capex_spend, req.construction_months, req.construction_interest_rate)
-        total_capex_spend = base_capex_spend + idc
         te_cf[0] = -req.tax_equity_investment
-        sponsor_equity = total_capex_spend - req.tax_equity_investment
         sp_cf[0] = -sponsor_equity
 
-        # ITC timing and allocation
+        # Loss allocations are capped at each partner's capital account; with no
+        # partnership debt, that is just contributed capital plus retained income.
+        te_account = CapitalAccount(
+            req.tax_equity_investment, getattr(req, 'deficit_restoration_te', 0.0)
+        )
+        sp_account = CapitalAccount(
+            max(0.0, sponsor_equity), getattr(req, 'deficit_restoration_sponsor', 0.0)
+        )
+
+        # ITC timing and allocation; the basis reduction also reduces the claiming
+        # partner's capital account.
         if req.itc_fraction > 0:
             alloc_te = req.itc_alloc_te_fraction
             itc_te = itc_total * alloc_te
@@ -126,6 +66,8 @@ def compute_ppa_all_equity_flip(req) -> Dict:
             else:
                 te_cf[1] += itc_te
                 sp_cf[1] += itc_sp
+            te_account.distribute(req.itc_basis_reduction_fraction * itc_te)
+            sp_account.distribute(req.itc_basis_reduction_fraction * itc_sp)
 
         for y in range(1, n + 1):
             preflip = y <= flip_year
@@ -134,18 +76,22 @@ def compute_ppa_all_equity_flip(req) -> Dict:
             cash_share_sp = 1.0 - cash_share_te
             tax_share_sp = 1.0 - tax_share_te
 
-            # Cash allocations
-            te_cf[y] += ebitda[y] * cash_share_te
-            sp_cf[y] += ebitda[y] * cash_share_sp
-
-            # Taxable income pass-through
             taxable_income = ebitda[y] - depreciation[y]
-            te_tax = -tax_share_te * taxable_income * req.tax_rate
-            sp_tax = -tax_share_sp * taxable_income * req.tax_rate
-            te_cf[y] += te_tax
-            sp_cf[y] += sp_tax
+            te_recognised = te_account.allocate(tax_share_te * taxable_income)
+            sp_recognised = sp_account.allocate(tax_share_sp * taxable_income)
+            te_cf[y] += -te_recognised * req.tax_rate
+            sp_cf[y] += -sp_recognised * req.tax_rate
 
-            # PTC credit
+            # Cash allocations
+            te_distribution = ebitda[y] * cash_share_te
+            sp_distribution = ebitda[y] * cash_share_sp
+            te_cf[y] += te_distribution
+            sp_cf[y] += sp_distribution
+            te_account.distribute(te_distribution)
+            sp_account.distribute(sp_distribution)
+
+            # Credits are capped by each partner's own tax liability, not by the
+            # capital account.
             if ptc[y] != 0.0:
                 te_cf[y] += ptc[y] * tax_share_te
                 sp_cf[y] += ptc[y] * tax_share_sp

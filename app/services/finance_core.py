@@ -35,20 +35,37 @@ def lcoe_pv(costs: List[float], energy: List[float], discount_rate: float) -> fl
 
 # ----- MACRS depreciation -----
 
+# IRS Pub. 946 Table A-1. The 3/5/7/10-year classes use 200% declining balance;
+# the 15- and 20-year classes use 150% DB. All use the half-year convention and
+# each table sums to 1.0.
 _MACRS_TABLES: Dict[int, List[float]] = {
-# Percentages under 200% DB, half-year convention
+3: [0.3333, 0.4445, 0.1481, 0.0741],
 5: [0.20, 0.32, 0.192, 0.1152, 0.1152, 0.0576],
 7: [0.1429, 0.2449, 0.1749, 0.1249, 0.0893, 0.0892, 0.0893, 0.0446],
+10: [0.10, 0.18, 0.144, 0.1152, 0.0922, 0.0737, 0.0655, 0.0655, 0.0656, 0.0655,
+0.0328],
 15: [0.05, 0.095, 0.0855, 0.077, 0.0693, 0.0623, 0.059, 0.059, 0.0591, 0.059,
 0.0591, 0.059, 0.0591, 0.059, 0.0591, 0.0295],
+20: [0.0375, 0.07219, 0.06677, 0.06177, 0.05713, 0.05285, 0.04888, 0.04522,
+0.04462, 0.04461, 0.04462, 0.04461, 0.04462, 0.04461, 0.04462, 0.04461,
+0.04462, 0.04461, 0.04462, 0.04461, 0.02231],
 }
+
+MACRS_CLASSES = tuple(sorted(_MACRS_TABLES))
 
 
 def macrs_schedule(class_years: int, analysis_years: int, depreciable_basis: float) -> List[float]:
+    """MACRS deductions indexed 1..analysis_years, with a year-0 slot of 0.
+
+    Raises on an unsupported class life. Returning zeros instead would silently
+    strip every dollar of depreciation out of the model.
+    """
     table = _MACRS_TABLES.get(class_years)
-    sched = [0.0] * (analysis_years + 1) # include year 0 as 0 depreciation
     if table is None:
-        return sched
+        raise ValueError(
+            f"macrs_class_years must be one of {MACRS_CLASSES}, got {class_years}"
+        )
+    sched = [0.0] * (analysis_years + 1) # include year 0 as 0 depreciation
     for i, pct in enumerate(table, start=1):
         if i > analysis_years:
             break
@@ -81,6 +98,25 @@ def amortization_schedule(principal: float, rate: float, term_years: int, total_
             payment[y] = 0.0
     return {"interest": interest, "principal": principal_pay, "payment": payment}
 
+# ----- DSCR-based debt sizing -----
+
+def size_debt_from_dscr(cfads: List[float], rate: float, term_years: int, total_years: int,
+target_dscr: float) -> float:
+    """Largest principal serviceable at ``target_dscr`` from the CFADS profile.
+
+    Debt capacity is the present value, at the debt rate, of the affordable annual
+    debt service (CFADS / DSCR) over the debt term. Use this when the target DSCR
+    is the binding constraint; ``debt_fraction`` sizes to a share of cost instead.
+    Years of negative CFADS contribute nothing rather than reducing capacity.
+    """
+    if term_years <= 0 or target_dscr <= 0:
+        return 0.0
+    capacity = 0.0
+    for y in range(1, min(term_years, total_years) + 1):
+        affordable = max(0.0, cfads[y] / target_dscr)
+        capacity += affordable / ((1 + rate) ** y)
+    return capacity
+
 # ----- DSCR sculpting (simplified) -----
 
 def debt_sculpt_schedule(principal: float, rate: float, term_years: int, total_years: int,
@@ -93,7 +129,8 @@ cfads: List[float], target_dscr: float) -> Dict[str, List[float]]:
 
     Note: because step 2 rescales to fit the given principal, the resulting DSCR is *flat*
     across the debt term but equals target_dscr only when the debt happens to be sized to it.
-    For a fully sized sculpt, solve for the principal whose PV matches cfads/target_dscr.
+    Pair with size_debt_from_dscr to get a principal that actually hits the target; the
+    models expose that as `size_debt_to_dscr`.
 
     cfads must be length total_years+1 with year 0 unused.
     """

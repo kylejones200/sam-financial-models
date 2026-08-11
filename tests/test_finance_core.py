@@ -2,6 +2,7 @@
 import pytest
 
 from app.services.finance_core import (
+    MACRS_CLASSES,
     crf,
     npv,
     irr,
@@ -56,8 +57,16 @@ def test_macrs_truncates_at_analysis_horizon():
     assert sum(macrs_schedule(5, 3, 1_000_000.0)) == pytest.approx(712_000.0)
 
 
-def test_macrs_unknown_class_returns_zeros():
-    assert macrs_schedule(9, 10, 1_000_000.0) == [0.0] * 11
+def test_macrs_rejects_an_unsupported_class():
+    """Returning zeros silently stripped every dollar of depreciation from the model."""
+    with pytest.raises(ValueError, match="macrs_class_years"):
+        macrs_schedule(9, 10, 1_000_000.0)
+
+
+@pytest.mark.parametrize("class_years", MACRS_CLASSES)
+def test_every_macrs_table_recovers_the_full_basis(class_years):
+    sched = macrs_schedule(class_years, 30, 1_000_000.0)
+    assert sum(sched) == pytest.approx(1_000_000.0, rel=1e-9)
 
 
 # ----- Amortization -----
