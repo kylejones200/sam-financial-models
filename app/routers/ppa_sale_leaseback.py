@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from app.routers._validators import (
+    describe,
     MacrsClass,
     RevenueMode,
     RevenueModeValidatorMixin,
@@ -12,6 +13,7 @@ from app.services.ppa_sale_leaseback import compute_sale_leaseback
 
 router = APIRouter()
 
+@describe
 class SaleLeasebackRequest(RevenueModeValidatorMixin):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
@@ -77,6 +79,7 @@ class SaleLeasebackRequest(RevenueModeValidatorMixin):
     construction_months: int = Field(0, ge=0)
     construction_interest_rate: float = Field(0.0, ge=0.0)
 
+@describe
 class SaleLeasebackResponse(BaseModel):
     irr_lessor: Optional[float]
     irr_lessee: Optional[float]
@@ -84,6 +87,8 @@ class SaleLeasebackResponse(BaseModel):
     npv_lessee: float
     cash_flows_lessor: List[float]
     cash_flows_lessee: List[float]
+    payback_years_lessor: Optional[float]
+    payback_years_lessee: Optional[float]
 
 @router.post("/sale-leaseback/compute", response_model=SaleLeasebackResponse)
 def compute(req: SaleLeasebackRequest):

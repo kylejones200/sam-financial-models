@@ -27,6 +27,31 @@ def crf(rate: float, n: int) -> float:
     return (rate * (1 + rate) ** n) / ((1 + rate) ** n - 1)
 
 
+def payback_period(cashflows: List[float], discount_rate: float = 0.0) -> float | None:
+    """Years until cumulative cash flow first turns non-negative, interpolated.
+
+    Pass a discount_rate to get discounted payback. Returns None when the stream
+    never recovers -- callers must not read that as "pays back in year 0".
+
+    The fractional part assumes the recovery year's cash arrives evenly, which is
+    the usual convention for an annual model.
+    """
+    if not cashflows:
+        return None
+    cumulative = 0.0
+    for year, cash in enumerate(cashflows):
+        discounted = cash / ((1 + discount_rate) ** year)
+        previous = cumulative
+        cumulative += discounted
+        if cumulative >= 0:
+            if year == 0:
+                return 0.0
+            if discounted == 0:
+                return float(year)
+            return (year - 1) + (-previous / discounted)
+    return None
+
+
 def lcoe_pv(costs: List[float], energy: List[float], discount_rate: float) -> float:
     # Levelized cost = PV(costs) / PV(energy). Costs should be net of incentives and taxes as modeled.
     pv_costs = sum(costs[i] / ((1 + discount_rate) ** i) for i in range(len(costs)))

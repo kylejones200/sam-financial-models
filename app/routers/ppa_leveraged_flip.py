@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from app.routers._validators import (
+    describe,
     DebtValidatorMixin,
     IncentiveValidatorMixin,
     MacrsClass,
@@ -14,6 +15,7 @@ from app.services.ppa_leveraged_flip import compute_ppa_leveraged_flip
 
 router = APIRouter()
 
+@describe
 class LeveragedFlipRequest(
     RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
 ):
@@ -91,6 +93,7 @@ class LeveragedFlipRequest(
     target_irr_te: float = Field(0.07, ge=-0.99)
     max_flip_year: int = Field(15, ge=1)
 
+@describe
 class LeveragedFlipResponse(BaseModel):
     flip_year: int
     irr_tax_equity: Optional[float]
@@ -102,6 +105,8 @@ class LeveragedFlipResponse(BaseModel):
     debt_service: List[float]
     dscr: List[Optional[float]]
     debt_amount: float
+    payback_years_tax_equity: Optional[float]
+    payback_years_sponsor: Optional[float]
 
 @router.post("/leveraged-flip/compute", response_model=LeveragedFlipResponse)
 def compute(req: LeveragedFlipRequest):

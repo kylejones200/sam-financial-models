@@ -10,6 +10,7 @@ dscr_series,
 itc_and_depreciable_basis,
 )
 from app.services.finance_core import (
+payback_period,
 irr,
 amortization_schedule,
 debt_sculpt_schedule,
@@ -161,6 +162,8 @@ def compute_ppa_leveraged_flip(req) -> Dict:
     # NPVs can be provided at the discount rate
     return {
     "flip_year": best_flip,
+    "payback_years_tax_equity": payback_period(te_cf_best),
+    "payback_years_sponsor": payback_period(sp_cf_best),
     "irr_tax_equity": irr_te,
     "irr_sponsor": irr_sp,
     "npv_tax_equity": _npv(req.discount_rate, te_cf_best),

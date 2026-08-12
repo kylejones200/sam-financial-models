@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Dict, List
+from typing import Dict
 
 from app.services.common import (
 TaxAccount,
@@ -10,6 +10,7 @@ dscr_series,
 itc_and_depreciable_basis,
 )
 from app.services.finance_core import (
+payback_period,
 amortization_schedule,
 debt_sculpt_schedule,
 size_debt_from_dscr,
@@ -86,6 +87,8 @@ def compute_merchant(req) -> Dict:
 
     return {
     "npv": npv(req.discount_rate, equity_cf),
+    "payback_years": payback_period(equity_cf),
+    "discounted_payback_years": payback_period(equity_cf, req.discount_rate),
     "irr": irr(equity_cf),
     "cash_flows_equity": equity_cf,
     "taxes": taxes,

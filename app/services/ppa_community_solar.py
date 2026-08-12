@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Dict, List
+from typing import Dict
 
 from app.services.common import (
 TaxAccount,
@@ -10,7 +10,7 @@ itc_and_depreciable_basis,
 series_with_degradation,
 series_with_escalation,
 )
-from app.services.finance_core import amortization_schedule, compute_idc, npv, irr
+from app.services.finance_core import amortization_schedule, compute_idc, npv, irr, payback_period
 
 
 def compute_community_solar(req) -> Dict:
@@ -74,6 +74,8 @@ def compute_community_solar(req) -> Dict:
 
     return {
     "npv": npv(req.discount_rate, equity_cf),
+    "payback_years": payback_period(equity_cf),
+    "discounted_payback_years": payback_period(equity_cf, req.discount_rate),
     "irr": irr(equity_cf),
     "cash_flows_equity": equity_cf,
     "taxes": taxes,

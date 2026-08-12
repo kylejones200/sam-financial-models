@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from app.routers._validators import (
+    describe,
     DebtValidatorMixin,
     IncentiveValidatorMixin,
     MacrsClass,
@@ -14,6 +15,7 @@ from app.services.ppa_single_owner import compute_ppa_single_owner, solve_ppa_pr
 
 router = APIRouter()
 
+@describe
 class PPASingleOwnerRequest(
     RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
 ):
@@ -86,6 +88,7 @@ class PPASingleOwnerRequest(
     pbi_escalation: float = Field(0.0, description="Annual escalation for PBI (fraction)")
     salvage_value: float = Field(0.0, ge=0.0, description="Terminal salvage value ($) in final analysis year")
 
+@describe
 class PPASingleOwnerResponse(BaseModel):
     npv: float
     irr: Optional[float]
@@ -106,8 +109,13 @@ class PPASingleOwnerResponse(BaseModel):
     ..., description="CFADS / debt service per year; null in years with no debt service"
     )
     debt_amount: float
+    payback_years: Optional[float] = Field(
+    ..., description="Years to recover the equity investment; null if never recovered"
+    )
+    discounted_payback_years: Optional[float]
 
 
+@describe
 class PPASingleOwnerSolveRequest(PPASingleOwnerRequest):
     """Same as single-owner compute but with target_irr instead of ppa_price_y1; PPA price is solved."""
     ppa_price_y1: Optional[float] = Field(0.05, ge=0.0, description="Initial guess or ignored")
@@ -116,6 +124,7 @@ class PPASingleOwnerSolveRequest(PPASingleOwnerRequest):
     ppa_price_y1_max: float = Field(2.0, ge=0.0, description="Upper bound for PPA price search ($/kWh)")
 
 
+@describe
 class PPASingleOwnerSolveResponse(PPASingleOwnerResponse):
     ppa_price_y1_solved: float = Field(..., description="PPA price ($/kWh) the solver returned")
     converged: bool = Field(

@@ -10,7 +10,7 @@ revenue is worse than one that refuses to run.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 from app.services.finance_core import macrs_schedule
 
@@ -242,7 +242,8 @@ class CapitalAccount:
 
         allowable = min(0.0, self.floor - self.balance)
         recognised = max(taxable_income, allowable)
-        self.suspended_loss += taxable_income - recognised
+        # Both are negative; the shortfall is a positive amount of suspended loss.
+        self.suspended_loss += recognised - taxable_income
         self.balance += recognised
         return recognised
 

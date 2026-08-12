@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List
 
 from app.routers._validators import (
+    describe,
     DebtValidatorMixin,
     IncentiveValidatorMixin,
     MacrsClass,
@@ -12,6 +13,7 @@ from app.services.ppa_community_solar import compute_community_solar
 
 router = APIRouter()
 
+@describe
 class CommunitySolarRequest(IncentiveValidatorMixin, DebtValidatorMixin):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
@@ -57,6 +59,7 @@ class CommunitySolarRequest(IncentiveValidatorMixin, DebtValidatorMixin):
     debt_rate: float = Field(0.0, ge=0.0)
     debt_term: int = Field(0, ge=0)
 
+@describe
 class CommunitySolarResponse(BaseModel):
     npv: float
     irr: float | None
@@ -65,6 +68,8 @@ class CommunitySolarResponse(BaseModel):
     debt_service: List[float]
     dscr: List[float | None]
     debt_amount: float
+    payback_years: float | None
+    discounted_payback_years: float | None
 
 @router.post("/community-solar/compute", response_model=CommunitySolarResponse)
 def compute(req: CommunitySolarRequest):

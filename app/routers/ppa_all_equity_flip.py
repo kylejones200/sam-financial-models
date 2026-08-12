@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from app.routers._validators import (
+    describe,
     IncentiveValidatorMixin,
     MacrsClass,
     RevenueMode,
@@ -13,6 +14,7 @@ from app.services.ppa_all_equity_flip import compute_ppa_all_equity_flip
 
 router = APIRouter()
 
+@describe
 class AllEquityFlipRequest(RevenueModeValidatorMixin, IncentiveValidatorMixin):
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
@@ -73,6 +75,7 @@ class AllEquityFlipRequest(RevenueModeValidatorMixin, IncentiveValidatorMixin):
     target_irr_te: float = Field(0.07, ge=-0.99)
     max_flip_year: int = Field(15, ge=1)
 
+@describe
 class AllEquityFlipResponse(BaseModel):
     flip_year: int
     irr_tax_equity: Optional[float]
@@ -81,6 +84,8 @@ class AllEquityFlipResponse(BaseModel):
     npv_sponsor: float
     cash_flows_tax_equity: List[float]
     cash_flows_sponsor: List[float]
+    payback_years_tax_equity: Optional[float]
+    payback_years_sponsor: Optional[float]
 
 @router.post("/all-equity-flip/compute", response_model=AllEquityFlipResponse)
 def compute(req: AllEquityFlipRequest):

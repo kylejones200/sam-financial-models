@@ -1,7 +1,7 @@
 from __future__ import annotations
 import math
 from types import SimpleNamespace
-from typing import List, Dict, Any
+from typing import Dict, Any
 
 from app.services.common import (
 TaxAccount,
@@ -12,6 +12,7 @@ dscr_series,
 itc_and_depreciable_basis,
 )
 from app.services.finance_core import (
+payback_period,
 npv,
 irr,
 lcoe_pv,
@@ -141,6 +142,8 @@ def compute_ppa_single_owner(req) -> Dict:
 
     return {
     "npv": npv_val,
+    "payback_years": payback_period(equity_cf),
+    "discounted_payback_years": payback_period(equity_cf, req.discount_rate),
     "irr": irr_val,
     "lcoe": lcoe_val,
     "cash_flows_equity": equity_cf,

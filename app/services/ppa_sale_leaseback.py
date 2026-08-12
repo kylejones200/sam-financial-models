@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Dict, List
+from typing import Dict
 
 from app.services.common import (
 TaxAccount,
@@ -8,7 +8,7 @@ build_energy_and_revenue,
 build_operating_costs,
 series_with_escalation,
 )
-from app.services.finance_core import npv, irr, compute_idc
+from app.services.finance_core import npv, irr, compute_idc, payback_period
 
 
 def compute_sale_leaseback(req) -> Dict:
@@ -75,6 +75,8 @@ def compute_sale_leaseback(req) -> Dict:
 
     return {
     "irr_lessor": irr(cf_lessor),
+    "payback_years_lessor": payback_period(cf_lessor),
+    "payback_years_lessee": payback_period(cf_lessee),
     "irr_lessee": irr(cf_lessee),
     "npv_lessor": npv(req.discount_rate, cf_lessor),
     "npv_lessee": npv(req.discount_rate, cf_lessee),

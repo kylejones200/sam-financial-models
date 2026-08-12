@@ -8,7 +8,7 @@ build_energy_and_revenue,
 build_operating_costs,
 itc_and_depreciable_basis,
 )
-from app.services.finance_core import irr, compute_idc, npv as _npv
+from app.services.finance_core import irr, compute_idc, payback_period, npv as _npv
 
 
 def compute_ppa_all_equity_flip(req) -> Dict:
@@ -114,6 +114,8 @@ def compute_ppa_all_equity_flip(req) -> Dict:
 
     return {
     "flip_year": best_flip,
+    "payback_years_tax_equity": payback_period(te_cf_best),
+    "payback_years_sponsor": payback_period(sp_cf_best),
     "irr_tax_equity": irr_te,
     "irr_sponsor": irr_sp,
     "npv_tax_equity": _npv(req.discount_rate, te_cf_best),

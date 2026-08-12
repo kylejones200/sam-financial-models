@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List
 
 from app.routers._validators import (
+    describe,
     DebtValidatorMixin,
     IncentiveValidatorMixin,
     MacrsClass,
@@ -14,6 +15,7 @@ from app.services.ppa_merchant import compute_merchant
 
 router = APIRouter()
 
+@describe
 class MerchantRequest(
     RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
 ):
@@ -74,6 +76,7 @@ class MerchantRequest(
     upfront_fee_rate: float = Field(0.0, ge=0.0, le=0.1)
     dsra_months: int = Field(0, ge=0)
 
+@describe
 class MerchantResponse(BaseModel):
     npv: float
     irr: float | None
@@ -82,6 +85,8 @@ class MerchantResponse(BaseModel):
     debt_service: List[float]
     dscr: List[float | None]
     debt_amount: float
+    payback_years: float | None
+    discounted_payback_years: float | None
 
 @router.post("/merchant/compute", response_model=MerchantResponse)
 def compute(req: MerchantRequest):
