@@ -1,0 +1,27 @@
+{
+  "description": "TEMPLATE — not a real SAM run. Copy to a filename without '.example', then replace every null with a value SAM reported.",
+  "sam_version": null,
+  "endpoint": "single-owner",
+  "inputs": {
+    "analysis_years": 25,
+    "discount_rate": 0.07,
+    "capex": 1000000,
+    "fixed_om": 10000,
+    "om_escalation": 0.02,
+    "energy_year1_kwh": 2000000,
+    "degradation": 0.005,
+    "ppa_price_y1": 0.06,
+    "ppa_escalation": 0.02,
+    "tax_rate": 0.21,
+    "macrs_class_years": 5,
+    "itc_fraction": 0.30,
+    "debt_fraction": 0.5,
+    "debt_rate": 0.05,
+    "debt_term": 18
+  },
+  "expected": {
+    "irr": {"value": null, "tolerance": 0.001},
+    "npv": {"value": null, "tolerance": 1000.0},
+    "lcoe": {"value": null, "tolerance": 0.0005}
+  }
+}

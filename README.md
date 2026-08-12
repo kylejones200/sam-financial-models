@@ -50,8 +50,18 @@ Pages: Overview, Financial Model Types, Cash Flow Structure, Financial Metrics, 
 - **Year 0**: Initial investment, incentives (ITC), construction financing; **years 1+**: revenue, O&M, taxes, debt.
 - **Costs**: Input in year-1 dollars; O&M, property/insurance, land lease use per-component escalation (no single “inflation” rate).
 - **Revenue**: SAM does not apply general inflation to revenue; use **PPA escalation** (or TOU/hourly escalation) to grow revenue.
-- **Metrics**: NPV, IRR, LCOE; consider as a set (e.g. NPV > 0, reasonable PPA, reasonable IRR and debt size).
-- MACRS: 5, 7, 15-year (200% DB, half-year); ITC basis reduction configurable; PTC and tax carryforwards as noted in code.
+- **Metrics**: NPV, IRR, LCOE, DSCR; consider as a set (e.g. NPV > 0, reasonable PPA, reasonable IRR and debt size).
+- MACRS: 3, 5, 7, 10, 15 and 20-year, half-year convention (200% DB through the 10-year class, 150% DB for 15 and 20). ITC basis reduction configurable; PTC and tax carryforwards as noted in code.
+
+### Conventions worth knowing before you read the numbers
+
+- **`lcoe` and `cash_flows_project` are unlevered.** They are computed from a tax book that takes no interest deduction, so both are invariant to `debt_fraction`. `cash_flows_equity`, `taxes` and `irr` are levered and do move with capital structure.
+- **Taxes are never negative.** A loss year produces no refund; it is carried forward under `nol_carryforward` (80% limit by default) and shelters later income.
+- **Partnership flips cap tax losses at each partner's capital account.** Contributions plus each partner's share of partnership debt set the capacity; excess losses are suspended and released against later income. `deficit_restoration_te` / `deficit_restoration_sponsor` buy additional capacity. Without this a flip reports tax benefits no investor could actually realise.
+- **`target_dscr` only binds when you ask it to.** `debt_fraction` sizes debt as a share of cost. Set `size_debt_to_dscr=true` to size to the PV of CFADS/target DSCR instead; combine with `debt_sculpt=true` to hold the target flat across the debt term.
+- **ITC and PTC are mutually exclusive** for a facility; requesting both is a 422.
+- **`revenue_mode` must come with its data.** `tou` requires `tou_prices_y1` and `tou_shares` (summing to 1); `hourly` requires two 8760-length arrays. An incomplete request is a 422 rather than a model silently built on zero revenue.
+- **`solve-ppa` reports `converged` and `achieved_irr`.** When the target IRR is unreachable within the price bounds, `converged` is `false` and `ppa_price_y1_solved` is only the closest price sampled.
 
 ## NREL SAM template (2011 xlsm) conversion
 
@@ -64,7 +74,15 @@ Features from the [NREL SAM PPA financial model template](https://sam.nrel.gov/)
 
 - **Capacity payments** and **curtailment payments** for PPA revenue.
 - **Merchant**: explicit ancillary service markets (up to 4) and capacity revenue streams.
-- **Community solar**: upfront and annual fixed subscriber payments (in addition to generation-based).
+- **Community solar**: upfront and annual fixed subscriber payments (generation-based subscriber revenue and a wholesale rate on unsubscribed output are implemented).
 - **BTM**: Residential, commercial, third-party ownership (behind-the-meter) and bill savings.
+- **Payback period** — documented in `docs/financial-metrics.md` but not computed by any endpoint.
+- **LCOE and PPA-price solve for models other than single-owner.**
+- **Depreciation recapture**, and **ITC transferability / direct pay** (IRA §6418 / §6417).
+- Sub-annual (monthly or hourly) cash-flow resolution; all models are annual.
+
+The `docs/` site still describes several SAM features this API does not implement
+(payback, retail bill savings, capacity payments, residential and C&I structures).
+Treat this section, not `docs/`, as the authority on coverage.
 
 See inline docstrings for details.

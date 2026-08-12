@@ -31,3 +31,6 @@ Thumbs.db
 # Frontend (reference; frontend has its own)
 frontend/node_modules/
 frontend/dist/
+
+# MkDocs build output
+site/
