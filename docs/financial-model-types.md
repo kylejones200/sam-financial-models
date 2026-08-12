@@ -1,41 +1,51 @@
 # Financial Model Types
 
-SAM includes multiple financial structures to reflect real-world project development.
+This API implements six front-of-meter structures. SAM itself covers more; the
+table separates what you can call here from what you cannot.
 
-## Utility-Scale (Front-of-Meter)
+## Implemented
 
-Utility-scale systems sell electricity into wholesale markets or under long-term contracts.
+| Structure | Endpoint | Who the cash flows belong to |
+|---|---|---|
+| Single Owner | `POST /ppa/single-owner/compute` | One taxable owner; equity and unlevered project views |
+| Single Owner (solve) | `POST /ppa/single-owner/solve-ppa` | As above, solving for the PPA price that hits a target IRR |
+| Merchant | `POST /ppa/merchant/compute` | One taxable owner selling at a market price |
+| Leveraged Partnership Flip | `POST /ppa/leveraged-flip/compute` | Tax equity and sponsor, with project debt |
+| All-Equity Partnership Flip | `POST /ppa/all-equity-flip/compute` | Tax equity and sponsor, no debt |
+| Sale-Leaseback | `POST /ppa/sale-leaseback/compute` | Lessor and lessee |
+| Community Solar | `POST /ppa/community-solar/compute` | One owner, subscriber revenue |
 
-Common models include:
+All are annual, front-of-meter, and denominated in nominal dollars.
 
-* Single Owner
-* Power Purchase Agreement (PPA)
-* Merchant Plant
-* Partnership Flip
-* Sale-Leaseback
+## Not implemented
 
-These models focus on large projects with structured financing.
+These are part of SAM but **not supported by this API**. Calling for them is not
+possible; there is no field to set.
 
-## Commercial and Industrial
+- **Residential and commercial behind-the-meter.** Not implemented: host-owned
+  systems, third-party ownership, residential lease.
+- **Retail bill savings** as a revenue source. Not implemented.
+- **Shared savings agreements.** Not implemented.
+- **Capacity payments and curtailment payments** as revenue streams. Not implemented.
+- **Merchant ancillary service markets** (SAM models up to four). Not implemented.
+- **Community solar upfront and annual fixed subscriber payments.** Only
+  generation-based subscriber revenue, plus an optional wholesale rate on
+  unsubscribed output, is implemented.
 
-Commercial projects often offset retail electricity purchases.
+## Choosing between them
 
-Models account for:
+Use **single owner** when one taxable entity holds everything — it is the only
+model that returns LCOE and the only one with a price solver.
 
-* Host-owned systems
-* Third-party ownership
-* Lease structures
-* Shared savings agreements
+Use a **partnership flip** when a tax equity investor is monetising credits and
+depreciation the sponsor cannot use. Choose leveraged or all-equity by whether
+project debt sits inside the partnership. Both cap loss allocations at each
+partner's capital account, so a partner cannot absorb more loss than its
+investment (plus its share of partnership debt, plus any deficit restoration
+obligation) supports.
 
-## Residential
+Use **sale-leaseback** when the tax benefits move with legal ownership rather
+than through a partnership: the lessor buys the asset, claims the ITC and
+depreciation, and leases it back.
 
-Residential models focus on rooftop systems.
-
-Structures include:
-
-* Cash purchase
-* Loan financing
-* Third-party ownership
-* Residential lease
-
-Each model adjusts tax treatment, depreciation, and incentive allocation accordingly.
+Use **merchant** when there is no contract price, only a market curve.
