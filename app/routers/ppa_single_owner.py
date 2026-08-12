@@ -47,6 +47,26 @@ class PPASingleOwnerRequest(
     hourly_energy_kwh_y1: List[float] | None = None # length 8760
     hourly_escalation: float = 0.0
 
+
+    # Curtailment and capacity revenue
+    curtailment_fraction: float = Field(
+    0.0, ge=0.0, le=1.0,
+    description="Share of generation curtailed and therefore not delivered. Reduces "
+    "energy revenue, variable O&M and PTC alike.",
+    )
+    curtailment_compensation_fraction: float = Field(
+    0.0, ge=0.0, le=1.0,
+    description="Share of curtailed energy the offtaker pays for anyway",
+    )
+    capacity_kw: float = Field(0.0, ge=0.0, description="Contracted capacity (kW)")
+    capacity_payment_per_kw_year: float = Field(
+    0.0, ge=0.0, description="Capacity payment ($/kW-year); paid for availability, not output"
+    )
+    capacity_payment_escalation: float = Field(0.0)
+    capacity_payment_years: int = Field(
+    0, ge=0, description="Years capacity payments are received; 0 means the full horizon"
+    )
+
     debt_fraction: float = Field(0.0, ge=0.0, le=1.0)
     debt_rate: float = Field(0.0, ge=0.0)
     debt_term: int = Field(0, ge=0)
@@ -109,6 +129,7 @@ class PPASingleOwnerResponse(BaseModel):
     ..., description="CFADS / debt service per year; null in years with no debt service"
     )
     debt_amount: float
+    capacity_revenue: List[float]
     payback_years: Optional[float] = Field(
     ..., description="Years to recover the equity investment; null if never recovered"
     )

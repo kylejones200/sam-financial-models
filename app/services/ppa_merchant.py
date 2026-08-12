@@ -3,6 +3,9 @@ from typing import Dict
 
 from app.services.common import (
 TaxAccount,
+ancillary_revenue,
+apply_curtailment,
+capacity_revenue,
 build_depreciation,
 build_energy_and_revenue,
 build_operating_costs,
@@ -17,6 +20,7 @@ size_debt_from_dscr,
 compute_idc,
 npv,
 irr,
+lcoe_pv,
 )
 
 
@@ -26,6 +30,14 @@ def compute_merchant(req) -> Dict:
     energy, price, revenue = build_energy_and_revenue(
         req, n, price_field="price_y1", escalation_field="price_escalation"
     )
+    apply_curtailment(req, n, energy, revenue)
+
+    # A merchant plant stacks energy, capacity and ancillary revenue.
+    capacity = capacity_revenue(req, n)
+    ancillary = ancillary_revenue(req, n)
+    for y in range(1, n + 1):
+        revenue[y] += capacity[y] + ancillary[y]
+
     fixed_om, var_om = build_operating_costs(req, n, energy)
 
     itc_total, dep_basis = itc_and_depreciable_basis(req, req.capex)
@@ -85,12 +97,25 @@ def compute_merchant(req) -> Dict:
         release_year = min(req.debt_term, n)
         equity_cf[release_year] += dsra
 
+    # Unlevered LCOE on the same basis as the single-owner model: capital spend
+    # net of ITC plus operating cost and unlevered tax, over delivered generation.
+    lcoe_costs = [0.0] * (n + 1)
+    lcoe_costs[0] = total_capex_spend - (itc_total if req.itc_timing_year0 else 0.0)
+    for y in range(1, n + 1):
+        lcoe_costs[y] = fixed_om[y] + var_om[y]
+    if itc_total > 0 and not req.itc_timing_year0:
+        lcoe_costs[1] -= itc_total
+
     return {
     "npv": npv(req.discount_rate, equity_cf),
+    "lcoe": lcoe_pv(lcoe_costs, energy, req.discount_rate),
     "payback_years": payback_period(equity_cf),
     "discounted_payback_years": payback_period(equity_cf, req.discount_rate),
     "irr": irr(equity_cf),
     "cash_flows_equity": equity_cf,
+    "energy_kwh": energy,
+    "capacity_revenue": capacity,
+    "ancillary_revenue": ancillary,
     "taxes": taxes,
     "debt_service": debt_payment,
     "dscr": dscr_series(cfads, debt_payment),

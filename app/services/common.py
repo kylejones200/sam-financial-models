@@ -116,6 +116,61 @@ def build_energy_and_revenue(
     return energy, price, revenue
 
 
+def apply_curtailment(req, n: int, energy: List[float], revenue: List[float]) -> None:
+    """Reduce delivered generation by the curtailed share, in place.
+
+    Curtailed energy is not delivered, so it earns no energy revenue and no PTC.
+    Where an offtaker pays for curtailed output anyway -- a common PPA term --
+    `curtailment_compensation_fraction` restores that share of the lost revenue.
+    Both `energy` and `revenue` are updated so downstream variable O&M, PTC and
+    LCOE all see the same delivered quantity.
+    """
+    curtailment = getattr(req, "curtailment_fraction", 0.0)
+    if curtailment <= 0:
+        return
+    compensation = getattr(req, "curtailment_compensation_fraction", 0.0)
+    for y in range(1, n + 1):
+        lost_revenue = revenue[y] * curtailment
+        energy[y] *= 1 - curtailment
+        revenue[y] = revenue[y] - lost_revenue + lost_revenue * compensation
+
+
+def capacity_revenue(req, n: int) -> List[float]:
+    """Payments for available capacity, independent of generation.
+
+    Quoted per kW-year on the contracted capacity, which is why it does not
+    degrade with the array: the obligation is to be available, not to produce.
+    """
+    payment = getattr(req, "capacity_payment_per_kw_year", 0.0)
+    capacity_kw = getattr(req, "capacity_kw", 0.0)
+    if payment <= 0 or capacity_kw <= 0:
+        return [0.0] * (n + 1)
+    escalation = getattr(req, "capacity_payment_escalation", 0.0)
+    years = getattr(req, "capacity_payment_years", 0) or n
+    series = [0.0] * (n + 1)
+    for y in range(1, min(years, n) + 1):
+        series[y] = capacity_kw * payment * ((1 + escalation) ** (y - 1))
+    return series
+
+
+def ancillary_revenue(req, n: int) -> List[float]:
+    """Revenue from ancillary service markets.
+
+    SAM models up to four simultaneously (regulation up/down, spinning reserve,
+    and so on), each with its own price and committed quantity, so they are taken
+    as parallel lists rather than a single blended figure.
+    """
+    prices = getattr(req, "ancillary_prices_y1", None) or []
+    quantities = getattr(req, "ancillary_quantities_kw", None) or []
+    escalations = getattr(req, "ancillary_escalations", None) or []
+    series = [0.0] * (n + 1)
+    for index, (price, quantity) in enumerate(zip(prices, quantities)):
+        escalation = escalations[index] if index < len(escalations) else 0.0
+        for y in range(1, n + 1):
+            series[y] += quantity * price * ((1 + escalation) ** (y - 1))
+    return series
+
+
 def build_operating_costs(req, n: int, energy: Sequence[float]) -> Tuple[List[float], List[float]]:
     """Return (fixed O&M incl. property tax, insurance and land lease, variable O&M).
 

@@ -5,6 +5,8 @@ from typing import Dict, Any
 
 from app.services.common import (
 TaxAccount,
+apply_curtailment,
+capacity_revenue,
 build_depreciation,
 build_energy_and_revenue,
 build_operating_costs,
@@ -27,6 +29,15 @@ def compute_ppa_single_owner(req) -> Dict:
     n = req.analysis_years
 
     energy, ppa_price, revenue = build_energy_and_revenue(req, n)
+
+    # Curtailment reduces delivered energy before any per-kWh revenue or credit
+    # is computed, so it must be applied first.
+    apply_curtailment(req, n, energy, revenue)
+
+    # Capacity payments are for availability, not output, so they do not degrade.
+    capacity = capacity_revenue(req, n)
+    for y in range(1, n + 1):
+        revenue[y] += capacity[y]
 
     # Production-based incentive (PBI) and salvage value (from NREL SAM template)
     pbi_per_kwh = getattr(req, 'pbi_per_kwh', 0.0)
@@ -129,13 +140,20 @@ def compute_ppa_single_owner(req) -> Dict:
     irr_val = irr(equity_cf)
 
     # LCOE needs a *cost* stream, not the net project cash flow: capital spend
-    # (net of ITC) plus operating costs and unlevered taxes. Debt service and the
-    # interest tax shield are both excluded -- the discount rate already carries
-    # the cost of capital, so LCOE does not move with debt_fraction.
+    # net of ITC, plus operating cost. Three things are deliberately excluded:
+    #
+    #   debt service      -- the discount rate already carries the cost of capital,
+    #                        so LCOE does not move with debt_fraction
+    #   the interest shield -- same reason
+    #   income tax        -- it is a function of revenue, so including it would make
+    #                        the "cost" of energy rise with the price charged, which
+    #                        defeats the purpose of a cost benchmark
+    #
+    # The ITC stays in: it subsidises the capital, not the revenue.
     lcoe_costs = [0.0] * (n + 1)
     lcoe_costs[0] = total_capex_spend - (itc_value if req.itc_timing_year0 else 0.0)
     for y in range(1, n + 1):
-        lcoe_costs[y] = fixed_om[y] + var_om[y] + unlevered_taxes[y]
+        lcoe_costs[y] = fixed_om[y] + var_om[y]
     if itc_value > 0 and not req.itc_timing_year0:
         lcoe_costs[1] -= itc_value
     lcoe_val = lcoe_pv(lcoe_costs, energy, req.discount_rate)
@@ -149,6 +167,7 @@ def compute_ppa_single_owner(req) -> Dict:
     "cash_flows_equity": equity_cf,
     "cash_flows_project": project_cf,
     "energy_kwh": energy,
+    "capacity_revenue": capacity,
     "ppa_price": ppa_price,
     "depreciation": depreciation,
     "interest": interest,

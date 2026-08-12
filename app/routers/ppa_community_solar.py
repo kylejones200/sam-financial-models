@@ -40,6 +40,15 @@ class CommunitySolarRequest(IncentiveValidatorMixin, DebtValidatorMixin):
     )
     unsubscribed_price_escalation: float = Field(0.0)
 
+    subscriber_count: int = Field(0, ge=0, description="Number of subscribers")
+    upfront_payment_per_subscriber: float = Field(
+    0.0, ge=0.0, description="One-off payment each subscriber makes at close ($)"
+    )
+    annual_fixed_payment_per_subscriber: float = Field(
+    0.0, ge=0.0, description="Fixed annual charge per subscriber ($), on top of the per-kWh rate"
+    )
+    annual_fixed_payment_escalation: float = Field(0.0)
+
     tax_rate: float = Field(0.21, ge=0.0, le=1.0)
     state_tax_rate: float = Field(0.0, ge=0.0, le=0.2)
     state_tax_deductible_from_federal: bool = Field(True)
@@ -63,6 +72,7 @@ class CommunitySolarRequest(IncentiveValidatorMixin, DebtValidatorMixin):
 class CommunitySolarResponse(BaseModel):
     npv: float
     irr: float | None
+    lcoe: float
     cash_flows_equity: List[float]
     taxes: List[float]
     debt_service: List[float]

@@ -10,7 +10,9 @@ itc_and_depreciable_basis,
 series_with_degradation,
 series_with_escalation,
 )
-from app.services.finance_core import amortization_schedule, compute_idc, npv, irr, payback_period
+from app.services.finance_core import (
+amortization_schedule, compute_idc, npv, irr, lcoe_pv, payback_period,
+)
 
 
 def compute_community_solar(req) -> Dict:
@@ -35,6 +37,18 @@ def compute_community_solar(req) -> Dict:
             + (energy[y] - subscribed_energy[y]) * unsubscribed_price[y]
         )
 
+    # Subscribers commonly pay an upfront fee plus a fixed annual charge on top of
+    # (or instead of) the per-kWh rate.
+    subscribers = getattr(req, 'subscriber_count', 0)
+    annual_fixed = series_with_escalation(
+        subscribers * getattr(req, 'annual_fixed_payment_per_subscriber', 0.0),
+        getattr(req, 'annual_fixed_payment_escalation', 0.0),
+        n,
+    )
+    for y in range(1, n + 1):
+        revenue[y] += annual_fixed[y]
+    upfront_subscriber_payment = subscribers * getattr(req, 'upfront_payment_per_subscriber', 0.0)
+
     fixed_om, var_om = build_operating_costs(req, n, energy)
 
     itc_total, dep_basis = itc_and_depreciable_basis(req, req.capex)
@@ -51,7 +65,7 @@ def compute_community_solar(req) -> Dict:
     debt_payment = debt_sched["payment"]
 
     equity_cf = [0.0] * (n + 1)
-    equity_cf[0] = -(total_capex_spend - debt_amt)
+    equity_cf[0] = -(total_capex_spend - debt_amt) + upfront_subscriber_payment
     if req.itc_fraction > 0 and req.itc_timing_year0:
         equity_cf[0] += itc_total
 
@@ -72,8 +86,16 @@ def compute_community_solar(req) -> Dict:
     if itc_total > 0 and not req.itc_timing_year0:
         equity_cf[1] += itc_total
 
+    lcoe_costs = [0.0] * (n + 1)
+    lcoe_costs[0] = total_capex_spend - (itc_total if req.itc_timing_year0 else 0.0)
+    for y in range(1, n + 1):
+        lcoe_costs[y] = fixed_om[y] + var_om[y]
+    if itc_total > 0 and not req.itc_timing_year0:
+        lcoe_costs[1] -= itc_total
+
     return {
     "npv": npv(req.discount_rate, equity_cf),
+    "lcoe": lcoe_pv(lcoe_costs, energy, req.discount_rate),
     "payback_years": payback_period(equity_cf),
     "discounted_payback_years": payback_period(equity_cf, req.discount_rate),
     "irr": irr(equity_cf),
