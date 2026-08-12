@@ -23,6 +23,19 @@ function formatPct(n: number | null): string {
   return (n * 100).toFixed(2) + '%'
 }
 
+/** Payback is null when the stream never recovers. That is not zero. */
+function formatYears(n: number | null | undefined): string {
+  if (n == null) return 'never'
+  return n.toFixed(1) + ' yr'
+}
+
+/** DSCR is null in years with no debt service. */
+function minDscr(dscr: (number | null)[] | undefined): string {
+  const covered = (dscr ?? []).filter((d): d is number => d != null)
+  if (covered.length === 0) return '—'
+  return Math.min(...covered).toFixed(2)
+}
+
 export function ResultsSingleOwner({ data }: SingleOwnerProps) {
   const rows = data.cash_flows_equity.map((cf, i) => ({
     year: i,
@@ -47,6 +60,22 @@ export function ResultsSingleOwner({ data }: SingleOwnerProps) {
           <label>LCOE ($/kWh)</label>
           <div className="value">{data.lcoe.toFixed(4)}</div>
         </div>
+        <div className="metric-box">
+          <label>Payback</label>
+          <div className="value">{formatYears(data.payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Discounted payback</label>
+          <div className="value">{formatYears(data.discounted_payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Min DSCR</label>
+          <div className="value">{minDscr(data.dscr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Debt drawn ($)</label>
+          <div className="value">{formatNum(data.debt_amount)}</div>
+        </div>
       </div>
       <CashFlowChart
         labels={rows.map((r) => r.year)}
@@ -62,6 +91,9 @@ export function ResultsSingleOwner({ data }: SingleOwnerProps) {
             <th>Equity CF ($)</th>
             <th>Project CF ($)</th>
             <th>Energy (kWh)</th>
+            <th>Tax ($)</th>
+            <th>Debt service ($)</th>
+            <th>DSCR</th>
           </tr>
         </thead>
         <tbody>
@@ -71,6 +103,9 @@ export function ResultsSingleOwner({ data }: SingleOwnerProps) {
               <td>{formatNum(r.equity)}</td>
               <td>{r.project != null ? formatNum(r.project) : '—'}</td>
               <td>{r.energy != null ? formatNum(r.energy) : '—'}</td>
+              <td>{formatNum(data.taxes[r.year] ?? 0)}</td>
+              <td>{formatNum(data.debt_service[r.year] ?? 0)}</td>
+              <td>{data.dscr[r.year] != null ? data.dscr[r.year]!.toFixed(2) : '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -102,6 +137,14 @@ export function ResultsCommunitySolar({ data }: CommunitySolarProps) {
         <div className="metric-box">
           <label>IRR</label>
           <div className="value">{formatPct(data.irr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback</label>
+          <div className="value">{formatYears(data.payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Min DSCR</label>
+          <div className="value">{minDscr(data.dscr)}</div>
         </div>
       </div>
       <CashFlowChart
@@ -144,6 +187,14 @@ export function ResultsMerchant({ data }: { data: MerchantResponse }) {
         <div className="metric-box">
           <label>IRR</label>
           <div className="value">{formatPct(data.irr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback</label>
+          <div className="value">{formatYears(data.payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Min DSCR</label>
+          <div className="value">{minDscr(data.dscr)}</div>
         </div>
       </div>
       <CashFlowChart
@@ -198,6 +249,14 @@ export function ResultsLeveragedFlip({ data }: FlipResultsProps) {
         <div className="metric-box">
           <label>IRR Sponsor</label>
           <div className="value">{formatPct(data.irr_sponsor)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback TE</label>
+          <div className="value">{formatYears(data.payback_years_tax_equity)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback Sponsor</label>
+          <div className="value">{formatYears(data.payback_years_sponsor)}</div>
         </div>
         <div className="metric-box">
           <label>NPV Tax Equity ($)</label>

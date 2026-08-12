@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { MerchantRequest } from '../types'
+import { RevenueModeFields } from './RevenueModeFields'
+import { AdvancedFields } from './AdvancedFields'
 
 const DEFAULTS: MerchantRequest = {
   analysis_years: 25,
@@ -43,7 +45,7 @@ interface Props {
 export function MerchantForm({ onSubmit, loading }: Props) {
   const [form, setForm] = useState<MerchantRequest>(DEFAULTS)
 
-  const update = (key: keyof MerchantRequest, value: number | string | boolean) => {
+  const update = (key: keyof MerchantRequest, value: unknown) => {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -147,7 +149,11 @@ export function MerchantForm({ onSubmit, loading }: Props) {
           </div>
           <div>
             <label>MACRS years (5/7/15)</label>
-            <input type="number" min={5} max={15} step={2} value={form.macrs_class_years} onChange={(e) => update('macrs_class_years', +e.target.value)} />
+            <select value={form.macrs_class_years} onChange={(e) => update('macrs_class_years', +e.target.value)}>
+              {[3, 5, 7, 10, 15, 20].map((c) => (
+                <option key={c} value={c}>{c}-year</option>
+              ))}
+            </select>
           </div>
           <div>
             <label>ITC fraction</label>
@@ -155,6 +161,8 @@ export function MerchantForm({ onSubmit, loading }: Props) {
           </div>
         </div>
       </div>
+      <RevenueModeFields form={form} update={update} />
+      <AdvancedFields form={form} update={update} groups={['costs', 'debt', 'tax', 'incentives']} />
       <div className="mt-6">
         <button type="submit" disabled={loading} className="min-w-[140px]">{loading ? 'Computing…' : 'Compute'}</button>
       </div>
