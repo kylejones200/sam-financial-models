@@ -54,10 +54,12 @@ def test_docs_pages_are_in_the_mkdocs_nav(page):
     assert page in nav, f"{page} is not listed in mkdocs.yml nav"
 
 
+# Shrunk as features landed: retail bill savings, capacity payments and ancillary
+# markets all moved from this list into the code. What remains is genuinely absent.
 UNIMPLEMENTED_CLAIMS = [
-    "retail bill savings",
-    "capacity payment",
     "shared savings",
+    "depreciation recapture",
+    "transferability",
 ]
 
 
@@ -65,14 +67,14 @@ UNIMPLEMENTED_CLAIMS = [
 def test_docs_do_not_promise_unimplemented_features(page):
     """These appear in no endpoint. If one is implemented, delete it from this list."""
     text = (DOCS / page).read_text().lower()
-    # A page may name a feature while explicitly marking it as not implemented.
+    # A page may name a feature as long as the same line marks it absent.
+    NEGATIONS = ("not implemented", "not supported", "not modelled", "not modeled", "no ")
     for claim in UNIMPLEMENTED_CLAIMS:
-        if claim in text:
-            for line in text.splitlines():
-                if claim in line:
-                    assert "not implemented" in line or "not supported" in line, (
-                        f"{page} mentions '{claim}' without marking it unimplemented: {line.strip()!r}"
-                    )
+        for line in text.splitlines():
+            if claim in line:
+                assert any(negation in line for negation in NEGATIONS), (
+                    f"{page} mentions '{claim}' without marking it absent: {line.strip()!r}"
+                )
 
 
 # ----- Frontend coverage -----
@@ -85,6 +87,9 @@ REQUEST_MODELS = [
     "LeveragedFlipRequest",
     "AllEquityFlipRequest",
     "SaleLeasebackRequest",
+    "ResidentialRequest",
+    "CommercialRequest",
+    "ThirdPartyRequest",
 ]
 
 

@@ -162,7 +162,7 @@ export function MerchantForm({ onSubmit, loading }: Props) {
         </div>
       </div>
       <RevenueModeFields form={form} update={update} />
-      <AdvancedFields form={form} update={update} groups={['costs', 'debt', 'tax', 'incentives']} />
+      <AdvancedFields form={form} update={update} groups={['costs', 'debt', 'tax', 'incentives', 'curtailment', 'ancillary']} />
       <div className="mt-6">
         <button type="submit" disabled={loading} className="min-w-[140px]">{loading ? 'Computing…' : 'Compute'}</button>
       </div>

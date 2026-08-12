@@ -218,7 +218,7 @@ export function SingleOwnerForm({ onSubmit, loading }: Props) {
         </div>
       </div>
       <RevenueModeFields form={form} update={update} />
-      <AdvancedFields form={form} update={update} groups={['costs', 'debt', 'tax', 'incentives', 'terminal']} />
+      <AdvancedFields form={form} update={update} groups={['costs', 'debt', 'tax', 'incentives', 'terminal', 'curtailment']} />
       <div className="mt-6">
         <button type="submit" disabled={loading} className="min-w-[140px]">
           {loading ? 'Computing…' : 'Compute'}

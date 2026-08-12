@@ -29,6 +29,23 @@ interface AdvancedShape {
   residual_value?: number
   residual_paid_by_lessee?: boolean
   tax_lessee?: boolean
+  replacement_cost?: number
+  replacement_year?: number
+  annual_tax_capacity?: number
+  itc_claim_years?: number
+  curtailment_fraction?: number
+  curtailment_compensation_fraction?: number
+  capacity_kw?: number
+  capacity_payment_per_kw_year?: number
+  capacity_payment_escalation?: number
+  capacity_payment_years?: number
+  ancillary_prices_y1?: number[] | null
+  ancillary_quantities_kw?: number[] | null
+  ancillary_escalations?: number[] | null
+  subscriber_count?: number
+  upfront_payment_per_subscriber?: number
+  annual_fixed_payment_per_subscriber?: number
+  annual_fixed_payment_escalation?: number
   unsubscribed_price_y1?: number
   unsubscribed_price_escalation?: number
   size_debt_to_dscr?: boolean
@@ -53,7 +70,9 @@ interface Props<T extends AdvancedShape> {
   groups?: Group[]
 }
 
-type Group = 'costs' | 'debt' | 'tax' | 'incentives' | 'terminal' | 'partnership' | 'leaseback' | 'subscription'
+type Group =
+  | 'costs' | 'debt' | 'tax' | 'incentives' | 'terminal'
+  | 'partnership' | 'leaseback' | 'subscription' | 'curtailment' | 'ancillary' | 'btm'
 
 const ALL_GROUPS: Group[] = ['costs', 'debt', 'tax', 'incentives', 'terminal']
 
@@ -77,6 +96,28 @@ export function AdvancedFields<T extends AdvancedShape>({
       />
     </div>
   )
+
+  const marketLists = ['ancillary_prices_y1', 'ancillary_quantities_kw', 'ancillary_escalations'] as const
+
+  const setMarket = (index: number, key: (typeof marketLists)[number], value: number) => {
+    const next = [...((form[key as keyof T] as number[] | null | undefined) ?? [])]
+    next[index] = value
+    update(key as keyof T, next)
+  }
+
+  const addMarket = () => {
+    marketLists.forEach((key) => {
+      const current = (form[key as keyof T] as number[] | null | undefined) ?? []
+      update(key as keyof T, [...current, 0])
+    })
+  }
+
+  const removeMarket = (index: number) => {
+    marketLists.forEach((key) => {
+      const current = (form[key as keyof T] as number[] | null | undefined) ?? []
+      update(key as keyof T, current.filter((_, i) => i !== index))
+    })
+  }
 
   const check = (key: keyof T, label: string) => (
     <div className="flex items-center gap-2">
@@ -172,6 +213,91 @@ export function AdvancedFields<T extends AdvancedShape>({
             </div>
           )}
 
+          {groups.includes('btm') && (
+            <div>
+              <h4 className="m-0 mb-3 text-sm text-muted uppercase tracking-wider">
+                Equipment & upfront
+              </h4>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+                {num('replacement_cost' as keyof T, 'Inverter/battery replacement ($)', 500)}
+                {num('replacement_year' as keyof T, 'Replacement year (0 = none)', 1)}
+                {num('upfront_rebate' as keyof T, 'Upfront rebate ($)', 100)}
+                {num('sales_tax_rate' as keyof T, 'Sales tax rate (fraction)')}
+                {num('om_escalation' as keyof T, 'O&M escalation (fraction)')}
+              </div>
+              <p className="text-muted text-sm mt-2 mb-0">
+                Over a 25-year horizon an inverter replacement is a real cost; omitting
+                it flatters the result.
+              </p>
+            </div>
+          )}
+
+          {groups.includes('curtailment') && (
+            <div>
+              <h4 className="m-0 mb-3 text-sm text-muted uppercase tracking-wider">
+                Curtailment & capacity
+              </h4>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+                {num('curtailment_fraction' as keyof T, 'Curtailed share of generation', 0.01, 0, 1)}
+                {num('curtailment_compensation_fraction' as keyof T, 'Curtailed energy paid for (fraction)', 0.05, 0, 1)}
+                {num('capacity_kw' as keyof T, 'Contracted capacity (kW)', 100)}
+                {num('capacity_payment_per_kw_year' as keyof T, 'Capacity payment ($/kW-yr)', 1)}
+                {num('capacity_payment_escalation' as keyof T, 'Capacity escalation (fraction)')}
+                {num('capacity_payment_years' as keyof T, 'Capacity payment years (0 = all)', 1)}
+              </div>
+              <p className="text-muted text-sm mt-2 mb-0">
+                Curtailed energy earns no revenue and no PTC unless the offtaker pays for
+                it. Capacity payments are for availability, so they do not degrade.
+              </p>
+            </div>
+          )}
+
+          {groups.includes('ancillary') && (
+            <div>
+              <h4 className="m-0 mb-3 text-sm text-muted uppercase tracking-wider">
+                Ancillary service markets
+              </h4>
+              {(form.ancillary_prices_y1 ?? []).map((price, i) => (
+                <div key={i} className="flex gap-4 items-end mb-2">
+                  <div className="flex-1">
+                    <label>Market {i + 1} price ($/kW-yr)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={price}
+                      onChange={(e) => setMarket(i, 'ancillary_prices_y1', +e.target.value)}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label>Committed (kW)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={100}
+                      value={(form.ancillary_quantities_kw ?? [])[i] ?? 0}
+                      onChange={(e) => setMarket(i, 'ancillary_quantities_kw', +e.target.value)}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label>Escalation</label>
+                    <input
+                      type="number"
+                      step={0.01}
+                      value={(form.ancillary_escalations ?? [])[i] ?? 0}
+                      onChange={(e) => setMarket(i, 'ancillary_escalations', +e.target.value)}
+                    />
+                  </div>
+                  <button type="button" onClick={() => removeMarket(i)}>Remove</button>
+                </div>
+              ))}
+              {(form.ancillary_prices_y1 ?? []).length < 4 && (
+                <button type="button" onClick={addMarket}>Add market</button>
+              )}
+              <p className="text-muted text-sm mt-2 mb-0">Up to four markets, as in SAM.</p>
+            </div>
+          )}
+
           {groups.includes('partnership') && (
             <div>
               <h4 className="m-0 mb-3 text-sm text-muted uppercase tracking-wider">
@@ -212,6 +338,10 @@ export function AdvancedFields<T extends AdvancedShape>({
               <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
                 {num('unsubscribed_price_y1' as keyof T, 'Unsubscribed price Y1 ($/kWh)', 0.001)}
                 {num('unsubscribed_price_escalation' as keyof T, 'Unsubscribed escalation (fraction)')}
+                {num('subscriber_count' as keyof T, 'Subscriber count', 1)}
+                {num('upfront_payment_per_subscriber' as keyof T, 'Upfront payment per subscriber ($)', 10)}
+                {num('annual_fixed_payment_per_subscriber' as keyof T, 'Annual fixed payment per subscriber ($)', 10)}
+                {num('annual_fixed_payment_escalation' as keyof T, 'Fixed payment escalation (fraction)')}
               </div>
             </div>
           )}

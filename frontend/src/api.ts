@@ -37,6 +37,18 @@ export async function computeSaleLeaseback(body: import('./types').SaleLeaseback
   return post<import('./types').SaleLeasebackResponse>('/ppa/sale-leaseback/compute', body)
 }
 
+export async function computeResidential(body: import('./types').ResidentialRequest) {
+  return post<import('./types').ResidentialResponse>('/btm/residential/compute', body)
+}
+
+export async function computeCommercial(body: import('./types').CommercialRequest) {
+  return post<import('./types').CommercialResponse>('/btm/commercial/compute', body)
+}
+
+export async function computeThirdParty(body: import('./types').ThirdPartyRequest) {
+  return post<import('./types').ThirdPartyResponse>('/btm/third-party/compute', body)
+}
+
 export async function healthCheck(): Promise<{ status: string }> {
   const res = await fetch(`${API_BASE}/health`)
   if (!res.ok) throw new Error('API unavailable')

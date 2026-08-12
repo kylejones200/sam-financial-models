@@ -1,4 +1,7 @@
 import type {
+  ResidentialResponse,
+  CommercialResponse,
+  ThirdPartyResponse,
   SingleOwnerResponse,
   CommunitySolarResponse,
   MerchantResponse,
@@ -358,6 +361,198 @@ export function ResultsSaleLeaseback({ data }: { data: SaleLeasebackResponse }) 
       {rows.length > 30 && (
         <p className="mt-2 text-muted text-[0.8125rem]">Showing years 0–29 of {rows.length}.</p>
       )}
+    </div>
+  )
+}
+
+
+// ----- Behind the meter -----
+
+export function ResultsResidential({ data }: { data: ResidentialResponse }) {
+  const unusedCredit = data.itc_unused > 0
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>NPV ($)</label>
+          <div className="value">{formatNum(data.npv)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR</label>
+          <div className="value">{formatPct(data.irr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>LCOE ($/kWh)</label>
+          <div className="value">{data.lcoe.toFixed(4)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback</label>
+          <div className="value">{formatYears(data.payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Y1 bill savings ($)</label>
+          <div className="value">{formatNum(data.bill_savings[1] ?? 0)}</div>
+        </div>
+      </div>
+      {unusedCredit && (
+        <p className="text-muted text-sm mb-4">
+          <strong>{formatNum(data.itc_unused)}</strong> of the tax credit expired
+          unclaimed — the credit is non-refundable and this household does not owe
+          enough tax to absorb it. Raise the annual tax figure or the claim window to
+          see the difference.
+        </p>
+      )}
+      <CashFlowChart
+        labels={data.cash_flows.map((_, i) => i)}
+        series={[
+          { label: 'Cash flow ($)', data: data.cash_flows },
+          { label: 'Bill savings ($)', data: data.bill_savings },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Cash flow ($)</th>
+            <th>Bill savings ($)</th>
+            <th>Self-consumed (kWh)</th>
+            <th>Exported (kWh)</th>
+            <th>Credit claimed ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.cash_flows.slice(0, 30).map((cf, i) => (
+            <tr key={i}>
+              <td>{i}</td>
+              <td>{formatNum(cf)}</td>
+              <td>{formatNum(data.bill_savings[i] ?? 0)}</td>
+              <td>{formatNum(data.self_consumed_kwh[i] ?? 0)}</td>
+              <td>{formatNum(data.exported_kwh[i] ?? 0)}</td>
+              <td>{formatNum(data.itc_realised[i] ?? 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function ResultsCommercial({ data }: { data: CommercialResponse }) {
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>NPV ($)</label>
+          <div className="value">{formatNum(data.npv)}</div>
+        </div>
+        <div className="metric-box">
+          <label>IRR</label>
+          <div className="value">{formatPct(data.irr)}</div>
+        </div>
+        <div className="metric-box">
+          <label>LCOE ($/kWh)</label>
+          <div className="value">{data.lcoe.toFixed(4)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Payback</label>
+          <div className="value">{formatYears(data.payback_years)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Min DSCR</label>
+          <div className="value">{minDscr(data.dscr)}</div>
+        </div>
+      </div>
+      <CashFlowChart
+        labels={data.cash_flows.map((_, i) => i)}
+        series={[
+          { label: 'Cash flow ($)', data: data.cash_flows },
+          { label: 'Bill savings ($)', data: data.bill_savings },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Cash flow ($)</th>
+            <th>Bill savings ($)</th>
+            <th>Depreciation ($)</th>
+            <th>Tax ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.cash_flows.slice(0, 30).map((cf, i) => (
+            <tr key={i}>
+              <td>{i}</td>
+              <td>{formatNum(cf)}</td>
+              <td>{formatNum(data.bill_savings[i] ?? 0)}</td>
+              <td>{formatNum(data.depreciation[i] ?? 0)}</td>
+              <td>{formatNum(data.taxes[i] ?? 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function ResultsThirdParty({ data }: { data: ThirdPartyResponse }) {
+  return (
+    <div className="results-card">
+      <h3>Results</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4 mb-6">
+        <div className="metric-box">
+          <label>Developer IRR</label>
+          <div className="value">{formatPct(data.irr_developer)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Developer NPV ($)</label>
+          <div className="value">{formatNum(data.npv_developer)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Host NPV ($)</label>
+          <div className="value">{formatNum(data.npv_host)}</div>
+        </div>
+        <div className="metric-box">
+          <label>Host LCOE ($/kWh)</label>
+          <div className="value">{data.host_lcoe.toFixed(4)}</div>
+        </div>
+      </div>
+      <p className="text-muted text-sm mb-4">
+        Compare host LCOE against the retail rate: below it, the host is better off
+        than buying from the utility. Host IRR is normally blank — a host contributes
+        no capital, so its cash flow never turns negative and no IRR exists.
+      </p>
+      <CashFlowChart
+        labels={data.cash_flows_developer.map((_, i) => i)}
+        series={[
+          { label: 'Developer CF ($)', data: data.cash_flows_developer },
+          { label: 'Host CF ($)', data: data.cash_flows_host },
+        ]}
+      />
+      <table className="results-table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Developer CF ($)</th>
+            <th>Host CF ($)</th>
+            <th>Host payment ($)</th>
+            <th>Bill savings ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.cash_flows_developer.slice(0, 30).map((cf, i) => (
+            <tr key={i}>
+              <td>{i}</td>
+              <td>{formatNum(cf)}</td>
+              <td>{formatNum(data.cash_flows_host[i] ?? 0)}</td>
+              <td>{formatNum(data.host_payment[i] ?? 0)}</td>
+              <td>{formatNum(data.bill_savings[i] ?? 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
