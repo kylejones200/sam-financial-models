@@ -96,6 +96,7 @@ class LeveragedFlipRequest(
 @describe
 class LeveragedFlipResponse(BaseModel):
     flip_year: int
+    lcoe: float
     irr_tax_equity: Optional[float]
     irr_sponsor: Optional[float]
     npv_tax_equity: float

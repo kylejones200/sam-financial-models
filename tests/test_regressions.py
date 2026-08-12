@@ -392,3 +392,135 @@ def test_hourly_mode_matches_the_equivalent_flat_shape_exactly(single_owner):
     )
     simple = compute_ppa_single_owner(flat)
     assert hourly["irr"] == pytest.approx(simple["irr"], rel=1e-9)
+
+
+# ----- Revenue streams added for SAM parity -----
+
+def test_curtailment_removes_energy_and_revenue():
+    """Curtailed output is not delivered, so it earns nothing and carries no PTC."""
+    full = compute_ppa_single_owner(_single_owner())
+    curtailed = compute_ppa_single_owner(_single_owner(curtailment_fraction=0.10))
+    assert curtailed["energy_kwh"][1] == pytest.approx(full["energy_kwh"][1] * 0.9)
+    assert curtailed["npv"] < full["npv"]
+
+
+def test_curtailment_compensation_restores_the_revenue_but_not_the_energy():
+    """A take-or-pay term pays for curtailed output; the kWh are still gone."""
+    full = compute_ppa_single_owner(_single_owner())
+    compensated = compute_ppa_single_owner(
+        _single_owner(curtailment_fraction=0.10, curtailment_compensation_fraction=1.0)
+    )
+    assert compensated["npv"] == pytest.approx(full["npv"])
+    assert compensated["energy_kwh"][1] == pytest.approx(full["energy_kwh"][1] * 0.9)
+    # LCOE rises: the same cost is spread over fewer delivered kWh.
+    assert compensated["lcoe"] > full["lcoe"]
+
+
+def test_capacity_payments_do_not_degrade():
+    """They pay for availability, not output, so degradation must not touch them."""
+    result = compute_ppa_single_owner(
+        _single_owner(capacity_kw=1000.0, capacity_payment_per_kw_year=50.0)
+    )
+    assert result["capacity_revenue"][1] == pytest.approx(50_000.0)
+    assert result["capacity_revenue"][10] == pytest.approx(50_000.0)
+
+
+def test_capacity_payments_stop_after_their_term():
+    result = compute_ppa_single_owner(
+        _single_owner(
+            capacity_kw=1000.0, capacity_payment_per_kw_year=50.0, capacity_payment_years=10
+        )
+    )
+    assert result["capacity_revenue"][10] > 0
+    assert result["capacity_revenue"][11] == 0.0
+
+
+def test_merchant_stacks_four_ancillary_markets():
+    base = dict(capex=1_000_000.0, energy_year1_kwh=2_000_000.0, price_y1=0.05, fixed_om=10_000.0)
+    result = compute_merchant(
+        MerchantRequest(
+            **base,
+            ancillary_prices_y1=[20.0, 15.0, 10.0, 5.0],
+            ancillary_quantities_kw=[500.0] * 4,
+        )
+    )
+    assert result["ancillary_revenue"][1] == pytest.approx(500.0 * (20 + 15 + 10 + 5))
+
+
+def test_community_solar_fixed_subscriber_payments():
+    base = dict(capex=1_000_000.0, energy_year1_kwh=2_000_000.0, subscriber_price_y1=0.06)
+    without = compute_community_solar(CommunitySolarRequest(**base))
+    with_fees = compute_community_solar(
+        CommunitySolarRequest(
+            **base,
+            subscriber_count=200,
+            upfront_payment_per_subscriber=500.0,
+            annual_fixed_payment_per_subscriber=60.0,
+        )
+    )
+    assert with_fees["cash_flows_equity"][0] == pytest.approx(
+        without["cash_flows_equity"][0] + 100_000.0
+    )
+    assert with_fees["npv"] > without["npv"]
+
+
+# ----- LCOE extended to every model -----
+
+def test_single_owner_and_merchant_agree_on_lcoe():
+    """Identical project economics, identical unlevered cost of energy.
+
+    The two models compute LCOE independently; agreement to the last digit is
+    what makes either number trustworthy.
+    """
+    shared = dict(capex=1_000_000.0, energy_year1_kwh=2_000_000.0, fixed_om=10_000.0)
+    single = compute_ppa_single_owner(PPASingleOwnerRequest(**shared, ppa_price_y1=0.06))
+    merchant = compute_merchant(MerchantRequest(**shared, price_y1=0.06))
+    assert merchant["lcoe"] == pytest.approx(single["lcoe"], rel=1e-12)
+
+
+@pytest.mark.parametrize("price", [0.02, 0.04, 0.08, 0.20])
+def test_lcoe_does_not_depend_on_the_price_charged(price):
+    """LCOE is a cost, not a margin.
+
+    Income tax used to sit in the numerator. Tax is a function of revenue, so the
+    "cost" of energy rose 65% as the price rose from 2c to 20c -- a cost benchmark
+    that moves with the price is not a benchmark. Tax is now excluded; the ITC
+    stays, because it subsidises capital rather than revenue.
+    """
+    shared = dict(capex=1_000_000.0, energy_year1_kwh=2_000_000.0, fixed_om=10_000.0)
+    baseline = compute_ppa_single_owner(PPASingleOwnerRequest(**shared, ppa_price_y1=0.06))
+    varied = compute_ppa_single_owner(PPASingleOwnerRequest(**shared, ppa_price_y1=price))
+    assert varied["lcoe"] == pytest.approx(baseline["lcoe"], rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "route,body,key",
+    [
+        ("/ppa/single-owner/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, ppa_price_y1=0.06, fixed_om=1e4), "lcoe"),
+        ("/ppa/merchant/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, price_y1=0.06, fixed_om=1e4), "lcoe"),
+        ("/ppa/community-solar/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, subscriber_price_y1=0.06), "lcoe"),
+        ("/ppa/leveraged-flip/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, ppa_price_y1=0.06, fixed_om=1e4,
+              tax_equity_investment=4e5), "lcoe"),
+        ("/ppa/all-equity-flip/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, ppa_price_y1=0.06, fixed_om=1e4,
+              tax_equity_investment=4e5), "lcoe"),
+        ("/ppa/sale-leaseback/compute",
+         dict(capex=1e6, energy_year1_kwh=2e6, ppa_price_y1=0.06, fixed_om=1e4,
+              sale_price=1.1e6, lease_payment_y1=9e4), "lcoe_lessee"),
+        ("/btm/residential/compute",
+         dict(capex=20_000.0, energy_year1_kwh=12_000.0, retail_rate_y1=0.16), "lcoe"),
+        ("/btm/commercial/compute",
+         dict(capex=5e5, energy_year1_kwh=4e5, retail_rate_y1=0.12), "lcoe"),
+        ("/btm/third-party/compute",
+         dict(capex=5e5, energy_year1_kwh=4e5, retail_rate_y1=0.12, ppa_price_y1=0.09), "host_lcoe"),
+    ],
+)
+def test_every_model_reports_a_cost_of_energy(client, route, body, key):
+    """LCOE was single-owner only; it is the number that makes models comparable."""
+    payload = client.post(route, json=body).json()
+    assert payload[key] > 0
+    assert payload[key] < 10.0, "an implausible $/kWh usually means a divide-by-generation bug"

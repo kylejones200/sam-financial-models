@@ -8,7 +8,7 @@ build_energy_and_revenue,
 build_operating_costs,
 series_with_escalation,
 )
-from app.services.finance_core import npv, irr, compute_idc, payback_period
+from app.services.finance_core import npv, irr, compute_idc, lcoe_pv, payback_period
 
 
 def compute_sale_leaseback(req) -> Dict:
@@ -73,7 +73,16 @@ def compute_sale_leaseback(req) -> Dict:
         if req.residual_paid_by_lessee:
             cf_lessee[residual_year] -= residual
 
+    # The lessee's cost of energy: what it pays to keep the plant running, over
+    # what the plant delivers. Lease payments are the dominant term.
+    lcoe_costs = [0.0] * (n + 1)
+    lcoe_costs[0] = total_spend_lessee - req.sale_price
+    for y in range(1, n + 1):
+        lease_y = lease_payment[y] if y <= req.lease_term else 0.0
+        lcoe_costs[y] = fixed_om[y] + var_om[y] + lease_y
+
     return {
+    "lcoe_lessee": lcoe_pv(lcoe_costs, energy, req.discount_rate),
     "irr_lessor": irr(cf_lessor),
     "payback_years_lessor": payback_period(cf_lessor),
     "payback_years_lessee": payback_period(cf_lessee),

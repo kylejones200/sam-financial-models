@@ -107,12 +107,20 @@ def test_compute_returns_a_populated_dict(name, fn, fixture_name, request):
         if isinstance(value, list):
             assert len(value) == req.analysis_years + 1, f"{name}.{key} wrong length"
 
-    # Series that are driven by the revenue loop must carry a non-zero entry -- all
-    # zeros means the loop that fills them never ran. Financing series are exempt:
-    # an unlevered scenario has a legitimately empty debt service schedule.
-    FINANCING_KEYS = {"debt_service", "dscr", "interest", "taxes"}
+    # Series driven by the revenue loop must carry a non-zero entry -- all zeros
+    # means the loop that fills them never ran. Two families are exempt because
+    # zero is a legitimate answer: financing series in an unlevered scenario, and
+    # optional revenue streams the scenario did not configure.
+    OPTIONAL_KEYS = {
+        "debt_service",
+        "dscr",
+        "interest",
+        "taxes",
+        "capacity_revenue",
+        "ancillary_revenue",
+    }
     for key, value in result.items():
-        if isinstance(value, list) and key not in FINANCING_KEYS:
+        if isinstance(value, list) and key not in OPTIONAL_KEYS:
             assert any(v not in (0.0, None) for v in value), f"{name}.{key} is all zeros"
 
 

@@ -17,6 +17,7 @@ debt_sculpt_schedule,
 size_debt_from_dscr,
 compute_idc,
 npv as _npv,
+lcoe_pv,
 )
 
 
@@ -160,8 +161,17 @@ def compute_ppa_leveraged_flip(req) -> Dict:
 
     # For reporting we return the full-horizon IRRs and chosen flip year
     # NPVs can be provided at the discount rate
+    # Partnership-level LCOE: total project cost over generation, before the
+    # partners split it. Taxes are excluded because a partnership pays none --
+    # they land on the partners, not the project.
+    lcoe_costs = [0.0] * (n + 1)
+    lcoe_costs[0] = total_capex_spend - itc_total
+    for y in range(1, n + 1):
+        lcoe_costs[y] = fixed_om[y] + var_om[y]
+
     return {
     "flip_year": best_flip,
+    "lcoe": lcoe_pv(lcoe_costs, energy, req.discount_rate),
     "payback_years_tax_equity": payback_period(te_cf_best),
     "payback_years_sponsor": payback_period(sp_cf_best),
     "irr_tax_equity": irr_te,

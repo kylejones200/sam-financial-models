@@ -81,6 +81,7 @@ class SaleLeasebackRequest(RevenueModeValidatorMixin):
 
 @describe
 class SaleLeasebackResponse(BaseModel):
+    lcoe_lessee: float
     irr_lessor: Optional[float]
     irr_lessee: Optional[float]
     npv_lessor: float

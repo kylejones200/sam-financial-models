@@ -181,6 +181,39 @@ COMMON_FIELD_DESCRIPTIONS = {
     "unsubscribed_price_escalation": "Annual fractional escalation of the unsubscribed rate",
     # Solver
     "solve_message": "Human-readable outcome of the PPA price search",
+    # Behind the meter
+    "export_rate_escalation": "Annual fractional escalation of the export compensation rate",
+    "load_escalation": "Annual fractional growth in site consumption",
+    "upfront_rebate": "Rebate received at close ($), reducing the net cost",
+    "loan_rate": "Annual consumer loan interest rate (fraction)",
+    "loan_term": "Consumer loan tenor in years",
+    "loan_amount": "Loan principal drawn at close ($)",
+    "loan_payment": "Level loan payment by year ($)",
+    "cash_flows": "After-tax cash flow to the system owner by year, index 0 = purchase",
+    "self_consumed_kwh": "Generation consumed on site by year, displacing retail purchases",
+    "exported_kwh": "Generation exported by year, compensated at the export rate",
+    "bill_savings": "Avoided electricity cost by year ($): self-consumption at the retail "
+    "rate plus exports at the export rate",
+    "operating_cost": "O&M and any equipment replacement by year ($)",
+    "host_payment": "What the host pays the developer by year ($)",
+    "npv_developer": "Developer NPV at discount_rate ($)",
+    "irr_developer": "Developer IRR (fraction)",
+    "npv_host": "Host NPV at discount_rate ($): bill savings less payments to the developer",
+    "irr_host": "Host IRR (fraction); usually null, since a host contributes no capital "
+    "and its cash flow never turns negative",
+    "payback_years_developer": "Years until cumulative developer cash flow turns non-negative",
+    "payback_years_host": "Years until cumulative host cash flow turns non-negative",
+    "cash_flows_developer": "Developer cash flow by year ($)",
+    "cash_flows_host": "Host cash flow by year ($): savings less payments, taxed if host_is_taxable",
+    "taxes_developer": "Developer total tax by year ($); never negative",
+    # Capacity, ancillary and subscription revenue
+    "capacity_payment_escalation": "Annual fractional escalation of the capacity payment",
+    "capacity_revenue": "Capacity payments by year ($); paid for availability, so they do "
+    "not degrade with the array",
+    "ancillary_revenue": "Ancillary service revenue by year ($), summed across markets",
+    "annual_fixed_payment_escalation": "Annual fractional escalation of the fixed subscriber charge",
+    "lcoe_lessee": "The lessee's cost per kWh: build cost net of sale proceeds, O&M and "
+    "lease payments over delivered generation",
 }
 
 

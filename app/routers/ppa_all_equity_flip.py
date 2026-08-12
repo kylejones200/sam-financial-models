@@ -78,6 +78,7 @@ class AllEquityFlipRequest(RevenueModeValidatorMixin, IncentiveValidatorMixin):
 @describe
 class AllEquityFlipResponse(BaseModel):
     flip_year: int
+    lcoe: float
     irr_tax_equity: Optional[float]
     irr_sponsor: Optional[float]
     npv_tax_equity: float
