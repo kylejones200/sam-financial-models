@@ -6,6 +6,9 @@ import { MerchantForm } from './components/MerchantForm'
 import { LeveragedFlipForm } from './components/LeveragedFlipForm'
 import { AllEquityFlipForm } from './components/AllEquityFlipForm'
 import { SaleLeasebackForm } from './components/SaleLeasebackForm'
+import { ResidentialForm } from './components/ResidentialForm'
+import { CommercialForm } from './components/CommercialForm'
+import { ThirdPartyForm } from './components/ThirdPartyForm'
 import {
   ResultsSingleOwner,
   ResultsCommunitySolar,
@@ -13,6 +16,9 @@ import {
   ResultsLeveragedFlip,
   ResultsAllEquityFlip,
   ResultsSaleLeaseback,
+  ResultsResidential,
+  ResultsCommercial,
+  ResultsThirdParty,
 } from './components/Results'
 import {
   computeSingleOwner,
@@ -21,6 +27,9 @@ import {
   computeLeveragedFlip,
   computeAllEquityFlip,
   computeSaleLeaseback,
+  computeResidential,
+  computeCommercial,
+  computeThirdParty,
   healthCheck,
 } from './api'
 import type { ModelId } from './types'
@@ -31,6 +40,9 @@ import type {
   LeveragedFlipResponse,
   AllEquityFlipResponse,
   SaleLeasebackResponse,
+  ResidentialResponse,
+  CommercialResponse,
+  ThirdPartyResponse,
 } from './types'
 type Result =
   | { model: 'single-owner'; data: SingleOwnerResponse }
@@ -39,6 +51,9 @@ type Result =
   | { model: 'leveraged-flip'; data: LeveragedFlipResponse }
   | { model: 'all-equity-flip'; data: AllEquityFlipResponse }
   | { model: 'sale-leaseback'; data: SaleLeasebackResponse }
+  | { model: 'residential'; data: ResidentialResponse }
+  | { model: 'commercial'; data: CommercialResponse }
+  | { model: 'third-party'; data: ThirdPartyResponse }
 
 export default function App() {
   const [model, setModel] = useState<ModelId>('single-owner')
@@ -139,6 +154,36 @@ export default function App() {
             loading={loading}
           />
           {result?.model === 'sale-leaseback' && <ResultsSaleLeaseback data={result.data} />}
+        </>
+      )}
+
+      {model === 'residential' && (
+        <>
+          <ResidentialForm
+            onSubmit={(body) => run(computeResidential, body, 'residential')}
+            loading={loading}
+          />
+          {result?.model === 'residential' && <ResultsResidential data={result.data} />}
+        </>
+      )}
+
+      {model === 'commercial' && (
+        <>
+          <CommercialForm
+            onSubmit={(body) => run(computeCommercial, body, 'commercial')}
+            loading={loading}
+          />
+          {result?.model === 'commercial' && <ResultsCommercial data={result.data} />}
+        </>
+      )}
+
+      {model === 'third-party' && (
+        <>
+          <ThirdPartyForm
+            onSubmit={(body) => run(computeThirdParty, body, 'third-party')}
+            loading={loading}
+          />
+          {result?.model === 'third-party' && <ResultsThirdParty data={result.data} />}
         </>
       )}
 

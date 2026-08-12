@@ -1,18 +1,28 @@
-# SAM Financial Models Documentation
+# SAM Financial Models
 
-The SAM financial models estimate the economic performance of energy projects. They convert simulated energy production into annual cash flows. They then compute financial metrics such as net present value, internal rate of return, and levelized cost of energy.
+A FastAPI service implementing NREL SAM-style financial models for renewable
+energy projects: six front-of-meter ownership structures, annual cash flows, and
+the standard project finance metrics.
 
-These models support utility-scale, distributed generation, and third-party ownership structures. Each model reflects revenue, operating costs, debt, tax impacts, and incentives over a defined analysis period.
+```bash
+uv sync
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 9000
+```
 
-This documentation explains the purpose of each model, how cash flows are constructed, and how key metrics are derived.
+Interactive API docs at <http://127.0.0.1:9000/docs>.
 
-## Contents
+## Start here
 
-* [Overview](overview.md)
-* [Financial Model Types](financial-model-types.md)
-* [Cash Flow Structure](cash-flow-structure.md)
-* [Financial Metrics](financial-metrics.md)
-* [Ownership Structures](ownership-structures.md)
-* [Incentives and Taxes](incentives-and-taxes.md)
-* [Modeling Assumptions](modeling-assumptions.md)
-* [Example Workflows](example-workflows.md)
+* **[Overview](overview.md)** — what this service does and does not do
+* **[API Reference](api-reference.md)** — every endpoint and field, generated from the code
+* **[Example Workflows](example-workflows.md)** — runnable requests
+
+## Reference
+
+* [Financial Model Types](financial-model-types.md) — the six structures, and what is not implemented
+* [Ownership Structures](ownership-structures.md) — who gets the cash and the tax benefits
+* [Behind the Meter](behind-the-meter.md) — bill savings, taxability and the non-refundable credit
+* [Cash Flow Structure](cash-flow-structure.md) — how each annual series is built
+* [Financial Metrics](financial-metrics.md) — NPV, IRR, LCOE, DSCR, payback
+* [Incentives and Taxes](incentives-and-taxes.md) — ITC, PTC, PBI, MACRS, carryforwards
+* [Modeling Assumptions](modeling-assumptions.md) — read before quoting a number

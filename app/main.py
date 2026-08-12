@@ -8,6 +8,8 @@ from app.routers.ppa_all_equity_flip import router as ppa_all_equity_flip_router
 from app.routers.ppa_sale_leaseback import router as ppa_sale_leaseback_router
 from app.routers.ppa_merchant import router as ppa_merchant_router
 from app.routers.ppa_community_solar import router as ppa_community_solar_router
+from app.routers.btm import router as btm_router
+from app.routers.solve import router as solve_router
 
 app = FastAPI(title="SAM Financial Models API", version="0.1.0")
 
@@ -39,6 +41,10 @@ def root():
     "POST /ppa/sale-leaseback/compute",
     "POST /ppa/merchant/compute",
     "POST /ppa/community-solar/compute",
+    "POST /btm/residential/compute",
+    "POST /btm/commercial/compute",
+    "POST /btm/third-party/compute",
+    "POST /solve (target return -> price, any model)",
     ],
     }
 
@@ -63,3 +69,5 @@ app.include_router(ppa_all_equity_flip_router, prefix="/ppa", tags=["ppa"])
 app.include_router(ppa_sale_leaseback_router, prefix="/ppa", tags=["ppa"]) 
 app.include_router(ppa_merchant_router, prefix="/ppa", tags=["ppa"]) 
 app.include_router(ppa_community_solar_router, prefix="/ppa", tags=["ppa"]) 
+app.include_router(btm_router, prefix="/btm", tags=["btm"])
+app.include_router(solve_router, tags=["solve"])

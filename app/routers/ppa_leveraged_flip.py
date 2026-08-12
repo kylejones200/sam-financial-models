@@ -2,11 +2,23 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from app.routers._validators import (
+    describe,
+    DebtValidatorMixin,
+    IncentiveValidatorMixin,
+    MacrsClass,
+    RevenueMode,
+    RevenueModeValidatorMixin,
+)
+
 from app.services.ppa_leveraged_flip import compute_ppa_leveraged_flip
 
 router = APIRouter()
 
-class LeveragedFlipRequest(BaseModel):
+@describe
+class LeveragedFlipRequest(
+    RevenueModeValidatorMixin, IncentiveValidatorMixin, DebtValidatorMixin
+):
     # Analysis and discounting
     analysis_years: int = Field(25, ge=1)
     discount_rate: float = Field(0.07, ge=-0.99)
@@ -29,7 +41,7 @@ class LeveragedFlipRequest(BaseModel):
     ppa_escalation: float = Field(0.0)
 
     # Revenue detail
-    revenue_mode: str = Field("simple", description="Revenue model: simple|tou|hourly")
+    revenue_mode: RevenueMode = Field("simple", description="Revenue model: simple|tou|hourly")
     tou_prices_y1: List[float] | None = None
     tou_shares: List[float] | None = None
     tou_escalation: float = 0.0
@@ -42,6 +54,10 @@ class LeveragedFlipRequest(BaseModel):
     debt_rate: float = Field(0.06, ge=0.0)
     debt_term: int = Field(18, ge=0)
     debt_sculpt: bool = Field(False)
+    size_debt_to_dscr: bool = Field(
+    False,
+    description="Size debt to the PV of CFADS/target_dscr instead of debt_fraction",
+    )
     target_dscr: float = Field(1.3, ge=1.0)
     construction_months: int = Field(0, ge=0)
     construction_interest_rate: float = Field(0.0, ge=0.0)
@@ -50,7 +66,8 @@ class LeveragedFlipRequest(BaseModel):
 
     # Taxes & incentives
     tax_rate: float = Field(0.21, ge=0.0, le=1.0)
-    macrs_class_years: int = Field(5)
+    macrs_class_years: MacrsClass = Field(5)
+    bonus_depreciation_fraction: float = Field(0.0, ge=0.0, le=1.0)
     itc_fraction: float = Field(0.3, ge=0.0, le=1.0)
     itc_basis_reduction_fraction: float = Field(0.5, ge=0.0, le=1.0)
     itc_timing_year0: bool = True
@@ -66,17 +83,31 @@ class LeveragedFlipRequest(BaseModel):
     cash_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
     taxable_share_postflip_te: float = Field(0.05, ge=0.0, le=1.0)
 
+    deficit_restoration_te: float = Field(
+    0.0, ge=0.0,
+    description="Tax equity deficit restoration obligation ($): how far its capital "
+    "account may go negative before loss allocations are suspended",
+    )
+    deficit_restoration_sponsor: float = Field(0.0, ge=0.0)
+
     target_irr_te: float = Field(0.07, ge=-0.99)
     max_flip_year: int = Field(15, ge=1)
 
+@describe
 class LeveragedFlipResponse(BaseModel):
     flip_year: int
+    lcoe: float
     irr_tax_equity: Optional[float]
     irr_sponsor: Optional[float]
     npv_tax_equity: float
     npv_sponsor: float
     cash_flows_tax_equity: List[float]
     cash_flows_sponsor: List[float]
+    debt_service: List[float]
+    dscr: List[Optional[float]]
+    debt_amount: float
+    payback_years_tax_equity: Optional[float]
+    payback_years_sponsor: Optional[float]
 
 @router.post("/leveraged-flip/compute", response_model=LeveragedFlipResponse)
 def compute(req: LeveragedFlipRequest):

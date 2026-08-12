@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CommunitySolarRequest } from '../types'
+import { AdvancedFields } from './AdvancedFields'
 
 const DEFAULTS: CommunitySolarRequest = {
   analysis_years: 25,
@@ -30,7 +31,7 @@ interface Props {
 export function CommunitySolarForm({ onSubmit, loading }: Props) {
   const [form, setForm] = useState<CommunitySolarRequest>(DEFAULTS)
 
-  const update = (key: keyof CommunitySolarRequest, value: number) => {
+  const update = (key: keyof CommunitySolarRequest, value: unknown) => {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -198,6 +199,7 @@ export function CommunitySolarForm({ onSubmit, loading }: Props) {
           </div>
         </div>
       </div>
+      <AdvancedFields form={form} update={update} groups={['costs', 'tax', 'incentives', 'subscription']} />
       <div className="mt-6">
         <button type="submit" disabled={loading} className="min-w-[140px]">
           {loading ? 'Computing…' : 'Compute'}
