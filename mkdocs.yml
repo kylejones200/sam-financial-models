@@ -9,6 +9,7 @@ edit_uri: edit/main/docs/
 nav:
  - Home: index.md
  - Overview: overview.md
+ - API Reference: api-reference.md
  - Financial Model Types: financial-model-types.md
  - Cash Flow Structure: cash-flow-structure.md
  - Financial Metrics: financial-metrics.md
