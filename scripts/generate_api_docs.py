@@ -40,6 +40,14 @@ TS_MODELS = {
     "AllEquityFlipResponse": "AllEquityFlipResponse",
     "SaleLeasebackRequest": "SaleLeasebackRequest",
     "SaleLeasebackResponse": "SaleLeasebackResponse",
+    "ResidentialRequest": "ResidentialRequest",
+    "ResidentialResponse": "ResidentialResponse",
+    "CommercialRequest": "CommercialRequest",
+    "CommercialResponse": "CommercialResponse",
+    "ThirdPartyRequest": "ThirdPartyRequest",
+    "ThirdPartyResponse": "ThirdPartyResponse",
+    "SolveRequest": "SolveRequest",
+    "SolveResponse": "SolveResponse",
 }
 
 HEADER = """# API Reference
@@ -206,8 +214,10 @@ def build_types() -> str:
         lines.append("")
 
     lines.append(
-        "export type ModelId = 'single-owner' | 'community-solar' | 'merchant' "
-        "| 'leveraged-flip' | 'all-equity-flip' | 'sale-leaseback'"
+        "export type ModelId =\n"
+        "  | 'single-owner'\n  | 'community-solar'\n  | 'merchant'\n"
+        "  | 'leveraged-flip'\n  | 'all-equity-flip'\n  | 'sale-leaseback'\n"
+        "  | 'residential'\n  | 'commercial'\n  | 'third-party'"
     )
     lines.append("")
     return "\n".join(lines)

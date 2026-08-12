@@ -58,7 +58,8 @@ no debt service, which is why it is typed as a nullable list.
 `size_debt_to_dscr: true` to size debt to the present value of CFADS/target DSCR;
 add `debt_sculpt: true` to hold the ratio flat across the whole debt term.
 
-Returned by single-owner, merchant, community solar and the leveraged flip.
+Returned by single-owner, merchant, community solar, the leveraged flip and BTM
+commercial and third-party ownership.
 
 ## Payback Period
 
@@ -71,6 +72,22 @@ the stream never recovers — never read that as zero.
 
 The flips report `payback_years_tax_equity` and `payback_years_sponsor`;
 sale-leaseback reports the lessor and lessee separately.
+
+## Solving for a price
+
+`POST /solve` inverts the question: instead of "what return does this price give",
+it answers "what price gives this return". It works on any of the nine models,
+bisecting that model's price lever against its headline IRR.
+
+Three outcomes, all reported honestly in `converged` and `solve_message`:
+
+* **Converged** — `price_solved` achieves `target`.
+* **Out of range** — no price between `price_min` and `price_max` reaches the
+  target. `price_solved` is the closest sampled, and `converged` is false.
+* **Discontinuous** — the metric steps across the target without passing through
+  it. This is normal for the partnership flips: `flip_year` is an integer, so the
+  sponsor's return jumps as the price crosses the threshold that buys tax equity
+  its return a year earlier.
 
 ## Reading them together
 

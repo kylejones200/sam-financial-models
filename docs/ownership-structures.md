@@ -51,7 +51,25 @@ One owner sells to subscribers at `subscriber_price_y1` on the
 `unsubscribed_price_y1`. Upfront and annual fixed subscriber payments are not
 implemented.
 
-## Third-Party Ownership
+## Behind the meter
 
-Behind-the-meter third-party ownership is **not implemented**. The structures on
-this page are all front-of-meter.
+A BTM system earns by not buying electricity. Self-consumed generation is worth
+the full retail rate; exported generation earns whatever the tariff pays, which
+under net billing is materially less. That split is usually the largest single
+driver of a BTM result.
+
+**Residential** — the household owns the system. There is no depreciation
+(personal property), bill savings are not taxable income, and the ITC is
+non-refundable: it offsets tax owed and no more, with the balance carried
+forward. Set `annual_tax_capacity` to the household's actual federal liability,
+or the model will assume the credit is fully usable in year 1.
+
+**Commercial** — the business owns the system. Depreciation applies, and bill
+savings *are* taxable: electricity is a deductible expense, so not paying for it
+raises taxable income by the amount saved.
+
+**Third-party ownership** — the developer owns the system, claims the ITC and
+depreciation, and charges the host either a fixed lease or a per-kWh PPA. Under a
+lease the host carries production risk; under a PPA the developer does. Both
+parties' cash flows are returned, because a structure can be good for one and bad
+for the other.

@@ -21,6 +21,7 @@ Interactive API docs at <http://127.0.0.1:9000/docs>.
 
 * [Financial Model Types](financial-model-types.md) — the six structures, and what is not implemented
 * [Ownership Structures](ownership-structures.md) — who gets the cash and the tax benefits
+* [Behind the Meter](behind-the-meter.md) — bill savings, taxability and the non-refundable credit
 * [Cash Flow Structure](cash-flow-structure.md) — how each annual series is built
 * [Financial Metrics](financial-metrics.md) — NPV, IRR, LCOE, DSCR, payback
 * [Incentives and Taxes](incentives-and-taxes.md) — ITC, PTC, PBI, MACRS, carryforwards

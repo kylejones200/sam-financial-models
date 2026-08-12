@@ -55,6 +55,6 @@ State tax is computed first and deducted from federal income when
 - **Investor tax capacity.** The model assumes a partner can use an allocated
   deduction or credit against its own liability. Capital accounts cap *loss
   allocations*, but nothing tests outside income.
-- **Depreciation recapture.**
-- **ITC transferability and direct pay** (IRA §6418 / §6417).
+- **Depreciation recapture** is not modelled.
+- **ITC transferability and direct pay** (IRA §6418 / §6417) are not modelled.
 - **State rebates and grants** — there is no field for them.

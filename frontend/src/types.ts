@@ -46,6 +46,18 @@ export interface SingleOwnerRequest {
   hourly_energy_kwh_y1?: number[] | null
   /** Annual escalation applied to the hourly price shape (fraction) */
   hourly_escalation?: number
+  /** Share of generation curtailed and therefore not delivered. Reduces energy revenue, variable O&M and PTC alike. */
+  curtailment_fraction?: number
+  /** Share of curtailed energy the offtaker pays for anyway */
+  curtailment_compensation_fraction?: number
+  /** Contracted capacity (kW) */
+  capacity_kw?: number
+  /** Capacity payment ($/kW-year); paid for availability, not output */
+  capacity_payment_per_kw_year?: number
+  /** Annual fractional escalation of the capacity payment */
+  capacity_payment_escalation?: number
+  /** Years capacity payments are received; 0 means the full horizon */
+  capacity_payment_years?: number
   /** Debt as a fraction of total capitalised spend; ignored when size_debt_to_dscr is set */
   debt_fraction?: number
   /** Annual debt interest rate (fraction) */
@@ -129,6 +141,8 @@ export interface SingleOwnerResponse {
   dscr: (number | null)[]
   /** Debt principal drawn at close ($) */
   debt_amount: number
+  /** Capacity payments by year ($); paid for availability, so they do not degrade with the array */
+  capacity_revenue: number[]
   /** Years to recover the equity investment; null if never recovered */
   payback_years: number | null
   /** As payback_years, discounting cash flows at discount_rate */
@@ -180,6 +194,18 @@ export interface SingleOwnerSolveRequest {
   hourly_energy_kwh_y1?: number[] | null
   /** Annual escalation applied to the hourly price shape (fraction) */
   hourly_escalation?: number
+  /** Share of generation curtailed and therefore not delivered. Reduces energy revenue, variable O&M and PTC alike. */
+  curtailment_fraction?: number
+  /** Share of curtailed energy the offtaker pays for anyway */
+  curtailment_compensation_fraction?: number
+  /** Contracted capacity (kW) */
+  capacity_kw?: number
+  /** Capacity payment ($/kW-year); paid for availability, not output */
+  capacity_payment_per_kw_year?: number
+  /** Annual fractional escalation of the capacity payment */
+  capacity_payment_escalation?: number
+  /** Years capacity payments are received; 0 means the full horizon */
+  capacity_payment_years?: number
   /** Debt as a fraction of total capitalised spend; ignored when size_debt_to_dscr is set */
   debt_fraction?: number
   /** Annual debt interest rate (fraction) */
@@ -269,6 +295,8 @@ export interface SingleOwnerSolveResponse {
   dscr: (number | null)[]
   /** Debt principal drawn at close ($) */
   debt_amount: number
+  /** Capacity payments by year ($); paid for availability, so they do not degrade with the array */
+  capacity_revenue: number[]
   /** Years to recover the equity investment; null if never recovered */
   payback_years: number | null
   /** As payback_years, discounting cash flows at discount_rate */
@@ -320,6 +348,14 @@ export interface CommunitySolarRequest {
   unsubscribed_price_y1?: number
   /** Annual fractional escalation of the unsubscribed rate */
   unsubscribed_price_escalation?: number
+  /** Number of subscribers */
+  subscriber_count?: number
+  /** One-off payment each subscriber makes at close ($) */
+  upfront_payment_per_subscriber?: number
+  /** Fixed annual charge per subscriber ($), on top of the per-kWh rate */
+  annual_fixed_payment_per_subscriber?: number
+  /** Annual fractional escalation of the fixed subscriber charge */
+  annual_fixed_payment_escalation?: number
   /** Federal income tax rate (fraction) */
   tax_rate?: number
   /** State income tax rate (fraction) */
@@ -357,6 +393,8 @@ export interface CommunitySolarResponse {
   npv: number
   /** Equity internal rate of return (fraction); null when the cash flow never changes sign */
   irr: number | null
+  /** Unlevered after-tax levelised cost of energy ($/kWh); independent of capital structure */
+  lcoe: number
   /** After-tax equity cash flow by year, index 0 = close */
   cash_flows_equity: number[]
   /** Total tax (federal plus state) by year; never negative */
@@ -418,6 +456,24 @@ export interface MerchantRequest {
   hourly_energy_kwh_y1?: number[] | null
   /** Annual escalation applied to the hourly price shape (fraction) */
   hourly_escalation?: number
+  /** Share of generation curtailed and therefore not delivered. Reduces energy revenue, variable O&M and PTC alike. */
+  curtailment_fraction?: number
+  /** Share of curtailed energy the offtaker pays for anyway */
+  curtailment_compensation_fraction?: number
+  /** Contracted capacity (kW) */
+  capacity_kw?: number
+  /** Capacity payment ($/kW-year); paid for availability, not output */
+  capacity_payment_per_kw_year?: number
+  /** Annual fractional escalation of the capacity payment */
+  capacity_payment_escalation?: number
+  /** Years capacity payments are received; 0 means the full horizon */
+  capacity_payment_years?: number
+  /** Year-1 price for each ancillary market ($/kW-year) */
+  ancillary_prices_y1?: number[] | null
+  /** Capacity committed to each ancillary market (kW) */
+  ancillary_quantities_kw?: number[] | null
+  /** Annual escalation for each ancillary market (fraction) */
+  ancillary_escalations?: number[] | null
   /** Federal income tax rate (fraction) */
   tax_rate?: number
   /** State income tax rate (fraction) */
@@ -471,6 +527,8 @@ export interface MerchantResponse {
   npv: number
   /** Equity internal rate of return (fraction); null when the cash flow never changes sign */
   irr: number | null
+  /** Unlevered after-tax levelised cost of energy ($/kWh); independent of capital structure */
+  lcoe: number
   /** After-tax equity cash flow by year, index 0 = close */
   cash_flows_equity: number[]
   /** Total tax (federal plus state) by year; never negative */
@@ -481,6 +539,12 @@ export interface MerchantResponse {
   dscr: (number | null)[]
   /** Debt principal drawn at close ($) */
   debt_amount: number
+  /** Generation by year (kWh) */
+  energy_kwh: number[]
+  /** Capacity payments by year ($); paid for availability, so they do not degrade with the array */
+  capacity_revenue: number[]
+  /** Ancillary service revenue by year ($), summed across markets */
+  ancillary_revenue: number[]
   /** Years until cumulative equity cash flow turns non-negative; null if never */
   payback_years: number | null
   /** As payback_years, discounting cash flows at discount_rate */
@@ -593,6 +657,8 @@ export interface LeveragedFlipRequest {
 export interface LeveragedFlipResponse {
   /** Last year of the pre-flip sharing ratios; allocations switch the following year */
   flip_year: number
+  /** Unlevered after-tax levelised cost of energy ($/kWh); independent of capital structure */
+  lcoe: number
   /** Tax equity IRR over the full horizon (fraction) */
   irr_tax_equity: number | null
   /** Sponsor IRR over the full horizon (fraction) */
@@ -707,6 +773,8 @@ export interface AllEquityFlipRequest {
 export interface AllEquityFlipResponse {
   /** Last year of the pre-flip sharing ratios; allocations switch the following year */
   flip_year: number
+  /** Unlevered after-tax levelised cost of energy ($/kWh); independent of capital structure */
+  lcoe: number
   /** Tax equity IRR over the full horizon (fraction) */
   irr_tax_equity: number | null
   /** Sponsor IRR over the full horizon (fraction) */
@@ -811,6 +879,8 @@ export interface SaleLeasebackRequest {
 }
 
 export interface SaleLeasebackResponse {
+  /** The lessee's cost per kWh: build cost net of sale proceeds, O&M and lease payments over delivered generation */
+  lcoe_lessee: number
   /** Lessor IRR over the full horizon (fraction) */
   irr_lessor: number | null
   /** Lessee IRR (fraction); null when the cash flow never changes sign, which happens whenever the sale proceeds cover the build cost */
@@ -829,4 +899,393 @@ export interface SaleLeasebackResponse {
   payback_years_lessee: number | null
 }
 
-export type ModelId = 'single-owner' | 'community-solar' | 'merchant' | 'leveraged-flip' | 'all-equity-flip' | 'sale-leaseback'
+export interface ResidentialRequest {
+  /** Analysis horizon in years; cash flow arrays are indexed 0..analysis_years */
+  analysis_years?: number
+  /** Nominal after-tax discount rate used for NPV, LCOE and discounted payback (fraction) */
+  discount_rate?: number
+  /** Total installed cost in year-1 dollars ($) */
+  capex: number
+  /** Sales/use tax as a fraction of capex; added to the assessed and depreciable basis */
+  sales_tax_rate?: number
+  /** Annual fixed O&M in year-1 dollars ($/year) */
+  fixed_om?: number
+  /** Variable O&M ($/kWh of generation) */
+  var_om_per_kwh?: number
+  /** Annual escalation applied to fixed O&M, property tax and insurance (fraction) */
+  om_escalation?: number
+  /** Inverter or battery replacement cost ($), incurred once */
+  replacement_cost?: number
+  /** Year the replacement cost falls; 0 disables it */
+  replacement_year?: number
+  /** Net generation delivered in year 1 (kWh) */
+  energy_year1_kwh: number
+  /** Annual fractional decline in generation */
+  degradation?: number
+  /** Retail rate displaced by self-consumption in year 1 ($/kWh) */
+  retail_rate_y1: number
+  /** Annual escalation of the retail rate (fraction) */
+  retail_rate_escalation?: number
+  /** Share of generation consumed on site; the remainder is exported */
+  self_consumption_fraction?: number
+  /** Compensation for exported generation ($/kWh). Equal to the retail rate under full net metering, lower under net billing, 0 where export is uncompensated. */
+  export_rate_y1?: number
+  /** Annual fractional escalation of the export compensation rate */
+  export_rate_escalation?: number
+  /** Site consumption in year 1 (kWh); caps self-consumption. 0 disables the cap. */
+  annual_load_kwh_y1?: number
+  /** Annual fractional growth in site consumption */
+  load_escalation?: number
+  /** Upfront rebate received at close ($) */
+  upfront_rebate?: number
+  /** Residential clean energy credit (IRC 25D) as a fraction of cost */
+  itc_fraction?: number
+  /** Federal tax the household owes each year. The residential ITC is non-refundable, so this caps how much of it can be realised annually. The default is effectively unlimited; set a real figure for a realistic result. */
+  annual_tax_capacity?: number
+  /** Years over which the carried-forward credit may still be claimed */
+  itc_claim_years?: number
+  /** Carry unused tax credits forward against later federal liability */
+  credit_carryforward?: boolean
+  /** Share of cost financed by a consumer loan */
+  loan_fraction?: number
+  /** Annual consumer loan interest rate (fraction) */
+  loan_rate?: number
+  /** Consumer loan tenor in years */
+  loan_term?: number
+}
+
+export interface ResidentialResponse {
+  /** Net present value of the equity cash flow at discount_rate ($) */
+  npv: number
+  /** Equity internal rate of return (fraction); null when the cash flow never changes sign */
+  irr: number | null
+  /** Cost per kWh generated; compare against the retail rate */
+  lcoe: number
+  /** Years until cumulative equity cash flow turns non-negative; null if never */
+  payback_years: number | null
+  /** As payback_years, discounting cash flows at discount_rate */
+  discounted_payback_years: number | null
+  /** After-tax cash flow to the system owner by year, index 0 = purchase */
+  cash_flows: number[]
+  /** Generation by year (kWh) */
+  energy_kwh: number[]
+  /** Generation consumed on site by year, displacing retail purchases */
+  self_consumed_kwh: number[]
+  /** Generation exported by year, compensated at the export rate */
+  exported_kwh: number[]
+  /** Avoided electricity cost by year ($): self-consumption at the retail rate plus exports at the export rate */
+  bill_savings: number[]
+  /** O&M and any equipment replacement by year ($) */
+  operating_cost: number[]
+  /** Level loan payment by year ($) */
+  loan_payment: number[]
+  /** Credit actually claimed each year, limited by annual_tax_capacity */
+  itc_realised: number[]
+  /** Credit still unclaimed at the end of itc_claim_years ($) */
+  itc_unused: number
+  /** Loan principal drawn at close ($) */
+  loan_amount: number
+}
+
+export interface CommercialRequest {
+  /** Analysis horizon in years; cash flow arrays are indexed 0..analysis_years */
+  analysis_years?: number
+  /** Nominal after-tax discount rate used for NPV, LCOE and discounted payback (fraction) */
+  discount_rate?: number
+  /** Total installed cost in year-1 dollars ($) */
+  capex: number
+  /** Sales/use tax as a fraction of capex; added to the assessed and depreciable basis */
+  sales_tax_rate?: number
+  /** Annual fixed O&M in year-1 dollars ($/year) */
+  fixed_om?: number
+  /** Variable O&M ($/kWh of generation) */
+  var_om_per_kwh?: number
+  /** Annual escalation applied to fixed O&M, property tax and insurance (fraction) */
+  om_escalation?: number
+  /** Inverter or battery replacement cost ($), incurred once */
+  replacement_cost?: number
+  /** Year the replacement cost falls; 0 disables it */
+  replacement_year?: number
+  /** Net generation delivered in year 1 (kWh) */
+  energy_year1_kwh: number
+  /** Annual fractional decline in generation */
+  degradation?: number
+  /** Retail rate displaced by self-consumption in year 1 ($/kWh) */
+  retail_rate_y1: number
+  /** Annual escalation of the retail rate (fraction) */
+  retail_rate_escalation?: number
+  /** Share of generation consumed on site; the remainder is exported */
+  self_consumption_fraction?: number
+  /** Compensation for exported generation ($/kWh). Equal to the retail rate under full net metering, lower under net billing, 0 where export is uncompensated. */
+  export_rate_y1?: number
+  /** Annual fractional escalation of the export compensation rate */
+  export_rate_escalation?: number
+  /** Site consumption in year 1 (kWh); caps self-consumption. 0 disables the cap. */
+  annual_load_kwh_y1?: number
+  /** Annual fractional growth in site consumption */
+  load_escalation?: number
+  /** Annual property tax as a fraction of capex plus sales tax */
+  property_tax_rate?: number
+  /** Annual insurance as a fraction of capex plus sales tax */
+  insurance_rate?: number
+  /** Rebate received at close ($), reducing the net cost */
+  upfront_rebate?: number
+  /** Federal income tax rate (fraction) */
+  tax_rate?: number
+  /** State income tax rate (fraction) */
+  state_tax_rate?: number
+  /** Deduct state tax from federal taxable income */
+  state_tax_deductible_from_federal?: boolean
+  /** MACRS class life. 3/5/7/10-year use 200% declining balance, 15/20-year use 150%, all half-year convention. */
+  macrs_class_years?: 3 | 5 | 7 | 10 | 15 | 20
+  /** Fraction of the depreciable basis taken as bonus depreciation in year 1; the remainder follows MACRS. Moves deductions forward without creating them. */
+  bonus_depreciation_fraction?: number
+  /** Investment tax credit as a fraction of eligible cost. Mutually exclusive with the PTC. */
+  itc_fraction?: number
+  /** Fraction of the ITC that reduces the depreciable basis (0.5 under current law) */
+  itc_basis_reduction_fraction?: number
+  /** Realise the ITC at close (year 0) rather than in year 1 */
+  itc_timing_year0?: boolean
+  /** Production tax credit ($/kWh). Mutually exclusive with the ITC. */
+  ptc_per_kwh?: number
+  /** Number of years the PTC is claimed */
+  ptc_years?: number
+  /** Carry losses forward to shelter later income. Taxes are never negative either way. */
+  nol_carryforward?: boolean
+  /** Maximum fraction of taxable income a carried loss may shelter in one year */
+  nol_limit_fraction?: number
+  /** Carry unused tax credits forward against later federal liability */
+  credit_carryforward?: boolean
+  /** Construction duration in months, used to accrue IDC on a linear draw */
+  construction_months?: number
+  /** Annual interest rate applied to the drawn construction balance */
+  construction_interest_rate?: number
+  /** Debt as a fraction of total capitalised spend; ignored when size_debt_to_dscr is set */
+  debt_fraction?: number
+  /** Annual debt interest rate (fraction) */
+  debt_rate?: number
+  /** Debt tenor in years */
+  debt_term?: number
+  /** Size debt to the present value of CFADS/target_dscr instead of debt_fraction. Without this, target_dscr does not constrain the debt amount. */
+  size_debt_to_dscr?: boolean
+  /** Target debt service coverage ratio for sizing and sculpting */
+  target_dscr?: number
+}
+
+export interface CommercialResponse {
+  /** Net present value of the equity cash flow at discount_rate ($) */
+  npv: number
+  /** Equity internal rate of return (fraction); null when the cash flow never changes sign */
+  irr: number | null
+  /** Unlevered after-tax levelised cost of energy ($/kWh); independent of capital structure */
+  lcoe: number
+  /** Years until cumulative equity cash flow turns non-negative; null if never */
+  payback_years: number | null
+  /** As payback_years, discounting cash flows at discount_rate */
+  discounted_payback_years: number | null
+  /** After-tax cash flow to the system owner by year, index 0 = purchase */
+  cash_flows: number[]
+  /** Generation by year (kWh) */
+  energy_kwh: number[]
+  /** Generation consumed on site by year, displacing retail purchases */
+  self_consumed_kwh: number[]
+  /** Generation exported by year, compensated at the export rate */
+  exported_kwh: number[]
+  /** Avoided electricity cost ($); taxable, since it reduces a deductible expense */
+  bill_savings: number[]
+  /** O&M and any equipment replacement by year ($) */
+  operating_cost: number[]
+  /** Depreciation deduction by year ($) */
+  depreciation: number[]
+  /** Debt interest by year ($) */
+  interest: number[]
+  /** Total tax (federal plus state) by year; never negative */
+  taxes: number[]
+  /** Total debt service (interest plus principal) by year ($) */
+  debt_service: number[]
+  /** CFADS divided by debt service, by year; null in years with no debt service */
+  dscr: (number | null)[]
+  /** Debt principal drawn at close ($) */
+  debt_amount: number
+}
+
+export interface ThirdPartyRequest {
+  /** Analysis horizon in years; cash flow arrays are indexed 0..analysis_years */
+  analysis_years?: number
+  /** Nominal after-tax discount rate used for NPV, LCOE and discounted payback (fraction) */
+  discount_rate?: number
+  /** Total installed cost in year-1 dollars ($) */
+  capex: number
+  /** Sales/use tax as a fraction of capex; added to the assessed and depreciable basis */
+  sales_tax_rate?: number
+  /** Annual fixed O&M in year-1 dollars ($/year) */
+  fixed_om?: number
+  /** Variable O&M ($/kWh of generation) */
+  var_om_per_kwh?: number
+  /** Annual escalation applied to fixed O&M, property tax and insurance (fraction) */
+  om_escalation?: number
+  /** Inverter or battery replacement cost ($), incurred once */
+  replacement_cost?: number
+  /** Year the replacement cost falls; 0 disables it */
+  replacement_year?: number
+  /** Net generation delivered in year 1 (kWh) */
+  energy_year1_kwh: number
+  /** Annual fractional decline in generation */
+  degradation?: number
+  /** Retail rate displaced by self-consumption in year 1 ($/kWh) */
+  retail_rate_y1: number
+  /** Annual escalation of the retail rate (fraction) */
+  retail_rate_escalation?: number
+  /** Share of generation consumed on site; the remainder is exported */
+  self_consumption_fraction?: number
+  /** Compensation for exported generation ($/kWh). Equal to the retail rate under full net metering, lower under net billing, 0 where export is uncompensated. */
+  export_rate_y1?: number
+  /** Annual fractional escalation of the export compensation rate */
+  export_rate_escalation?: number
+  /** Site consumption in year 1 (kWh); caps self-consumption. 0 disables the cap. */
+  annual_load_kwh_y1?: number
+  /** Annual fractional growth in site consumption */
+  load_escalation?: number
+  /** lease = fixed annual payment; ppa = per-kWh on actual generation */
+  host_payment_mode?: 'lease' | 'ppa'
+  /** Lease payment in year 1 ($) */
+  lease_payment_y1?: number
+  /** Annual fractional escalation of the lease payment */
+  lease_escalation?: number
+  /** Host price per kWh in year 1 */
+  ppa_price_y1?: number
+  /** Annual fractional escalation of the contract price */
+  ppa_escalation?: number
+  /** Years the host pays the developer */
+  contract_term?: number
+  /** Host buyout of the system at the end of the contract ($) */
+  buyout_value?: number
+  /** True for a commercial host, whose net benefit is taxable income */
+  host_is_taxable?: boolean
+  /** Annual insurance as a fraction of capex plus sales tax */
+  insurance_rate?: number
+  /** Federal income tax rate (fraction) */
+  tax_rate?: number
+  /** State income tax rate (fraction) */
+  state_tax_rate?: number
+  /** Deduct state tax from federal taxable income */
+  state_tax_deductible_from_federal?: boolean
+  /** MACRS class life. 3/5/7/10-year use 200% declining balance, 15/20-year use 150%, all half-year convention. */
+  macrs_class_years?: 3 | 5 | 7 | 10 | 15 | 20
+  /** Fraction of the depreciable basis taken as bonus depreciation in year 1; the remainder follows MACRS. Moves deductions forward without creating them. */
+  bonus_depreciation_fraction?: number
+  /** Investment tax credit as a fraction of eligible cost. Mutually exclusive with the PTC. */
+  itc_fraction?: number
+  /** Fraction of the ITC that reduces the depreciable basis (0.5 under current law) */
+  itc_basis_reduction_fraction?: number
+  /** Realise the ITC at close (year 0) rather than in year 1 */
+  itc_timing_year0?: boolean
+  /** Production tax credit ($/kWh). Mutually exclusive with the ITC. */
+  ptc_per_kwh?: number
+  /** Number of years the PTC is claimed */
+  ptc_years?: number
+  /** Carry losses forward to shelter later income. Taxes are never negative either way. */
+  nol_carryforward?: boolean
+  /** Maximum fraction of taxable income a carried loss may shelter in one year */
+  nol_limit_fraction?: number
+  /** Carry unused tax credits forward against later federal liability */
+  credit_carryforward?: boolean
+  /** Construction duration in months, used to accrue IDC on a linear draw */
+  construction_months?: number
+  /** Annual interest rate applied to the drawn construction balance */
+  construction_interest_rate?: number
+  /** Debt as a fraction of total capitalised spend; ignored when size_debt_to_dscr is set */
+  debt_fraction?: number
+  /** Annual debt interest rate (fraction) */
+  debt_rate?: number
+  /** Debt tenor in years */
+  debt_term?: number
+}
+
+export interface ThirdPartyResponse {
+  /** Developer NPV at discount_rate ($) */
+  npv_developer: number
+  /** Developer IRR (fraction) */
+  irr_developer: number | null
+  /** Host NPV at discount_rate ($): bill savings less payments to the developer */
+  npv_host: number
+  /** Host IRR (fraction); usually null, since a host contributes no capital and its cash flow never turns negative */
+  irr_host: number | null
+  /** What the host effectively pays per kWh; compare against its retail rate */
+  host_lcoe: number
+  /** Years until cumulative developer cash flow turns non-negative */
+  payback_years_developer: number | null
+  /** Years until cumulative host cash flow turns non-negative */
+  payback_years_host: number | null
+  /** Developer cash flow by year ($) */
+  cash_flows_developer: number[]
+  /** Host cash flow by year ($): savings less payments, taxed if host_is_taxable */
+  cash_flows_host: number[]
+  /** Generation by year (kWh) */
+  energy_kwh: number[]
+  /** Generation consumed on site by year, displacing retail purchases */
+  self_consumed_kwh: number[]
+  /** Generation exported by year, compensated at the export rate */
+  exported_kwh: number[]
+  /** Avoided electricity cost by year ($): self-consumption at the retail rate plus exports at the export rate */
+  bill_savings: number[]
+  /** What the host pays the developer by year ($) */
+  host_payment: number[]
+  /** Depreciation deduction by year ($) */
+  depreciation: number[]
+  /** Debt interest by year ($) */
+  interest: number[]
+  /** Developer total tax by year ($); never negative */
+  taxes_developer: number[]
+  /** Total debt service (interest plus principal) by year ($) */
+  debt_service: number[]
+  /** CFADS divided by debt service, by year; null in years with no debt service */
+  dscr: (number | null)[]
+  /** Debt principal drawn at close ($) */
+  debt_amount: number
+}
+
+export interface SolveRequest {
+  /** Which model to solve */
+  model: 'single-owner' | 'merchant' | 'community-solar' | 'leveraged-flip' | 'all-equity-flip' | 'sale-leaseback' | 'commercial' | 'third-party'
+  /** Target return (fraction) for that model's headline IRR */
+  target: number
+  /** Lower bound of the price search */
+  price_min?: number
+  /** Upper bound of the price search */
+  price_max?: number
+  /** A valid request body for the chosen model; its price field is overwritten */
+  inputs: unknown
+}
+
+export interface SolveResponse {
+  /** The model that was solved */
+  model: string
+  /** The input field the solver varied */
+  price_field: string
+  /** Price the solver returned. Only a solution when converged is true. */
+  price_solved: number
+  /** The output the solver targeted */
+  metric: string
+  /** The value the solver aimed for */
+  target: number
+  /** What that output actually came to at price_solved */
+  achieved_metric: number | null
+  /** False when the target is unreachable within the search bounds */
+  converged: boolean
+  /** Why the search ended: converged, out of range, or a step discontinuity */
+  solve_message: string
+  /** Full model output at price_solved */
+  result: unknown
+}
+
+export type ModelId =
+  | 'single-owner'
+  | 'community-solar'
+  | 'merchant'
+  | 'leveraged-flip'
+  | 'all-equity-flip'
+  | 'sale-leaseback'
+  | 'residential'
+  | 'commercial'
+  | 'third-party'

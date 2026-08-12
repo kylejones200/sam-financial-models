@@ -1,9 +1,10 @@
 # Financial Model Types
 
-This API implements six front-of-meter structures. SAM itself covers more; the
-table separates what you can call here from what you cannot.
+This API implements nine ownership structures: six front-of-meter and three
+behind-the-meter. SAM itself covers more; the table separates what you can call
+here from what you cannot.
 
-## Implemented
+## Front of meter
 
 | Structure | Endpoint | Who the cash flows belong to |
 |---|---|---|
@@ -15,27 +16,45 @@ table separates what you can call here from what you cannot.
 | Sale-Leaseback | `POST /ppa/sale-leaseback/compute` | Lessor and lessee |
 | Community Solar | `POST /ppa/community-solar/compute` | One owner, subscriber revenue |
 
-All are annual, front-of-meter, and denominated in nominal dollars.
+## Behind the meter
+
+These earn by displacing retail purchases rather than selling energy, which
+changes what a kWh is worth and whether the benefit is taxed.
+
+| Structure | Endpoint | Who the cash flows belong to |
+|---|---|---|
+| Residential | `POST /btm/residential/compute` | A household; no depreciation, untaxed savings, non-refundable ITC |
+| Commercial | `POST /btm/commercial/compute` | A taxable business; depreciation applies and savings are taxable |
+| Third-Party Ownership | `POST /btm/third-party/compute` | Developer and host, under a lease or a PPA |
+
+## Solving for price
+
+`POST /solve` takes any of the nine models and returns the price that hits a
+target return — PPA price, market price, subscriber rate or retail rate,
+depending on the model. Always check `converged`.
+
+All models are annual and denominated in nominal dollars.
 
 ## Not implemented
 
 These are part of SAM but **not supported by this API**. Calling for them is not
 possible; there is no field to set.
 
-- **Residential and commercial behind-the-meter.** Not implemented: host-owned
-  systems, third-party ownership, residential lease.
-- **Retail bill savings** as a revenue source. Not implemented.
 - **Shared savings agreements.** Not implemented.
-- **Capacity payments and curtailment payments** as revenue streams. Not implemented.
-- **Merchant ancillary service markets** (SAM models up to four). Not implemented.
-- **Community solar upfront and annual fixed subscriber payments.** Only
-  generation-based subscriber revenue, plus an optional wholesale rate on
-  unsubscribed output, is implemented.
+- **Sub-annual cash flow resolution.** Not implemented; hourly *prices* are
+  supported as a revenue shape but are integrated to an annual total.
+- **Depreciation recapture** is not modelled.
+- **ITC transferability and direct pay** (IRA §6418 / §6417) are not modelled.
+- **Investor tax capacity** is not tested front-of-meter. Partnership loss
+  allocations are capped by capital accounts, but nothing checks whether a partner
+  has outside income to use a deduction. The residential model is the exception:
+  `annual_tax_capacity` caps the non-refundable ITC.
 
 ## Choosing between them
 
-Use **single owner** when one taxable entity holds everything — it is the only
-model that returns LCOE and the only one with a price solver.
+Use **single owner** when one taxable entity holds everything. It is the simplest
+model and the only one that reports both a levered equity view and an unlevered
+project view of the same project.
 
 Use a **partnership flip** when a tax equity investor is monetising credits and
 depreciation the sponsor cannot use. Choose leveraged or all-equity by whether
@@ -48,4 +67,10 @@ Use **sale-leaseback** when the tax benefits move with legal ownership rather
 than through a partnership: the lessor buys the asset, claims the ITC and
 depreciation, and leases it back.
 
-Use **merchant** when there is no contract price, only a market curve.
+Use **merchant** when there is no contract price, only a market curve. It is the
+only model that stacks capacity and ancillary service revenue alongside energy.
+
+Behind the meter, the choice is mostly about who can use the tax benefits.
+**Residential** and **commercial** assume the host owns the system;
+**third-party ownership** exists precisely because many hosts cannot use a credit
+or do not want the capital cost, so the developer takes both.
